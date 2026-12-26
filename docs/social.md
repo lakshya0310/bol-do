@@ -139,7 +139,7 @@ Submitted. [LIVE LINK]
 
 Bol Do: 90 seconds of talking → a post in your voice, an English version, a version in any of ten Indian languages, three ranked hooks, a regret check, and a read-back in your cloned voice.
 
-Six Sarvam APIs, one screen.
+Nine Sarvam products, one screen.
 [TAG] #BolDo
 ```
 2. (12:30)

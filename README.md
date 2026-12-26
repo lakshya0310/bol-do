@@ -4,7 +4,7 @@ Talk for 90 seconds about something you did. Get a post you can publish, in your
 
 **Live:** [bol-do-one.vercel.app](https://bol-do-one.vercel.app/) · **Demo video:** _coming 28 December_
 
-Writing about your own work feels like bragging, and doing it in three languages is a second job. Bol Do takes one voice note and returns your post in the language you spoke, in English, and in any of ten Indian languages. It ranks three opening lines, flags what you might regret, and reads the post back in your cloned voice. Every step runs on Sarvam.
+Writing about your own work feels like bragging, and doing it in three languages is a second job. Bol Do takes one voice note and returns your post in the language you spoke, in English, and in any of ten Indian languages. It ranks three opening lines, flags what you might regret or never said, and reads the post back in your cloned voice. Every step runs on Sarvam.
 
 ![The draft screen: three versions, ranked hooks and the regret check](docs/screenshots/3-draft.png)
 
@@ -12,10 +12,12 @@ Writing about your own work feels like bragging, and doing it in three languages
 
 1. **Record** up to 90 seconds, play it back, record again if you want.
 2. **Confirm** the cleaned transcript. "What I changed" lists every correction Dictate made.
-3. **Read three versions**: your voice, English, and a third language from a list of ten. Switch between LinkedIn and X lengths.
-4. **Pick a hook.** Each of three has a probability from Sarvam Prism. Tapping one puts it on top of every version.
-5. **Check for regret.** Prism scores four questions, and a plain regex pass removes phone numbers, emails, links, @handles and addresses. Nothing is blocked.
-6. **Hear it** in your cloned voice, then copy it or open it in LinkedIn.
+3. **Add a photo or PDF** if you like, such as a slide or poster. It is used only to spell names and get numbers right.
+4. **Read three versions**: your voice, English, and a third language from a list of ten. Switch between LinkedIn and X lengths.
+5. **Say a change.** "Make it shorter and leave out the name", in any language. Every version is rewritten, and you can undo it.
+6. **Pick a hook.** Each of three has a probability from Sarvam Prism. Tapping one puts it on top of every version.
+7. **Check before posting.** Prism scores four questions about regret. A second model compares the post with your note and quotes anything you did not say. A plain regex pass removes phone numbers, emails, links, @handles and addresses. Nothing is blocked.
+8. **Hear it** in your cloned voice, then copy it or open it in LinkedIn.
 
 | Open | Record |
 |---|---|
@@ -28,6 +30,10 @@ Writing about your own work feels like bragging, and doing it in three languages
 | Dictate | `POST /v2/dictate/jobs` | `dictate-v1-2026-11-05` | Clean text, corrections and extracted facts from the voice note | ₹0.50 per minute |
 | Sarvam 105B | `POST /v2/chat/completions` | `sarvam-105b` | Three versions of the post, three hooks | ₹10 in, ₹25 out per 1M tokens |
 | Sarvam Prism | `POST /v2/systemone` | `sarvam-prism` | Ranks the hooks, scores the regret check | ₹4 per 1M input tokens |
+| Saaras | `POST /speech-to-text` | `saaras:v4`, translate mode | Hears a spoken change in any language and returns it in English | ₹0.49 per minute |
+| Token Factory | `POST /v2/chat/completions` | `deepseekv4.1-flash-1214` | Checks the post against the note, so the writer does not mark its own work | ₹14 in, ₹55 out per 1M tokens |
+| Document AI | `POST /doc-ai/v1/job/parse` | | Reads an attached photo or PDF | ₹0.50 per page |
+| Sarvam Translate | `POST /translate` | `sarvam-translate:v1` | Twelve more languages, text only | ₹2 per 1,000 characters |
 | Voice cloning | `POST /voices/create`, `/voices/clone` | | Reads posts back in your voice | ₹2 per 1,000 characters |
 | Bulbul | `POST /text-to-speech` | `bulbul:v4-flash` | Reads posts back when there is no clone | ₹2 per 1,000 characters |
 
@@ -37,15 +43,22 @@ Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi an
 
 [docs/languages/](docs/languages/) holds a sample post and a read-back for each, made by `npm run languages:smoke`. The script writes a post in the language, speaks it with Bulbul, then sends that audio back to Dictate and checks that the right language is detected. The voices in these samples are synthetic, so they show the loop runs, not how it copes with every accent.
 
+### Twelve more, as text only
+
+Assamese, Bodo, Dogri, Kashmiri, Konkani, Maithili, Manipuri, Nepali, Sanskrit, Santali, Sindhi and Urdu. Bulbul does not speak these, so they have no read-back and are not part of the claim above. [Samples](docs/languages/text-only.md).
+
 ## How it works
 
 ```mermaid
 flowchart LR
   mic[Browser recording] --> job[Dictate job]
   job --> confirm[You confirm the text]
+  doc[Photo or PDF: Document AI] -.-> confirm
   confirm --> write[105B: three versions]
   write --> hooks[105B: three hooks] --> rank[Prism: rank]
   write --> regret[Regex scrub, then Prism: regret]
+  write --> facts[Token Factory: was this said?]
+  change[Spoken change: Saaras] -.-> write
   write --> speak[Cloned voice or Bulbul]
 ```
 
@@ -83,18 +96,18 @@ Estimated from Sarvam's listed prices, before GST. The footer keeps a running to
 |---|---|
 | Dictate, 90 seconds | ₹0.75 |
 | Three versions and three hooks on 105B | about ₹0.03 |
-| Hooks and regret on Prism | about ₹0.01 |
+| Hooks and regret on Prism, fact check on Token Factory | about ₹0.02 |
 | One read-back, 650 characters | ₹1.30 |
 | **One post, voice included** | **about ₹2.10** |
 
 ## Limits
 
 - It does not post for you, and it does not add facts you did not say.
-- The regret check is a second opinion, not a guarantee. Read the post before you publish it.
+- The regret and fact checks are second opinions, not guarantees. Read the post before you publish it.
 - Read-back stops at 2,200 characters per version.
 - Your voice sample is stored on Sarvam as a cloned voice. The app has no button to delete it yet.
 - Drafts live in the open tab. Refreshing loses them.
-- Not done, on purpose: accounts, a database, streaming speech, live dictation, Saaras, Vision, document translation, payments, a mobile app, a Hindi interface, analytics, anything multi-user.
+- Not done, on purpose: accounts, a database, streaming speech, live dictation, document translation, payments, a mobile app, a Hindi interface, analytics, anything multi-user.
 
 ## Built during
 

@@ -24,7 +24,14 @@ A box is ticked only when its "done when" was seen working.
 ## Day 4, 29 Dec: it ships
 
 - [ ] **Block A**: fixes from take 1, final takes, final README, submit by 13:00
-- [ ] **Block B**: translate for twelve more languages, regenerate hooks, X thread splitter, last ten sessions, share card, feedback form
+- [ ] **Block B**: translate for twelve more languages is done early. Left: regenerate hooks, X thread splitter, last ten sessions, share card, feedback form
+
+## Added on 26 Dec, beyond the brief
+
+- [x] Sarvam Translate: twelve text-only languages
+- [x] Token Factory: fact check of the post against the note
+- [x] Saaras: "Say a change", with undo
+- [x] Document AI: photo or PDF for spelling and numbers
 - [ ] **Block C**: phone check on mobile data, repo check, language evidence check
 
 ## Where the live API differs from the brief
@@ -38,6 +45,9 @@ Checked on 26 December against docs.sarvam.ai or a real call.
 | `/voices/clone` takes JSON, 2,500 characters | Multipart only, 1,000 characters | Sends a form, splits on sentences |
 | `/voices/create` takes the recording | WebM and MP4 are not on its list | Converts the sample to WAV in the browser |
 | `voice_id` at the top level | It is in `data.voice_id` | Reads it there |
+| | On Token Factory, `gemma4` fills strict JSON with endless whitespace | Uses `deepseekv4.1-flash-1214` |
+| | Saaras rejects the type `audio/webm;codecs=opus` | Sends `audio/webm` |
+| | Translate joins paragraphs into one | Sends one paragraph at a time |
 | Clip-slice fallback for `Content-Length` | The job route worked first time from Node | No fallback needed |
 | "Four `noul` questions", three given | | Added `leaks_work`: confidential work details |
 
