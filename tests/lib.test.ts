@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asksMore, leakedOrder, newNumbers, removedNames, scriptShare, shortenTo, splitText, stillToDo, withoutShorten } from "../lib/check";
+import { asksMore, cutClaims, cutShort, leakedOrder, newNumbers, removedNames, saidSoFar, scriptShare, shortenTo, splitText, stillToDo, withoutShorten } from "../lib/check";
 import { realClaims } from "../lib/factcheck";
 import { byDictCode, byId, EXTRA, LANGS, spoken, targetLabel } from "../lib/languages";
 import { scrub } from "../lib/scrub";
 import { composeUrl, needsShareSheet } from "../lib/share";
-import { choose, cut } from "../lib/shorten";
+import { choose, cut, fit } from "../lib/shorten";
 import { baseText, initial, reducer } from "../lib/state";
 
 test("scrub removes each kind of PII", () => {
@@ -162,4 +162,28 @@ test("share links carry the whole post, and only LinkedIn on a phone uses the sh
   assert.equal(needsShareSheet("linkedin", false, true), false);
   assert.equal(needsShareSheet("linkedin", true, false), false);
   assert.equal(needsShareSheet("x", true, true), false);
+});
+
+test("a claim the speaker never made is cut, and the true part of a sentence is not", () => {
+  const post = "मैंने login page बनाया।\n\nForm center में आया। इससे मुझे लेआउट की अच्छी समझ मिली।";
+  assert.equal(cutClaims(post, ["इससे मुझे लेआउट की अच्छी समझ मिली।"]), "मैंने login page बनाया।\n\nForm center में आया।");
+  const mixed = "I changed the button colour on the login page for users.";
+  assert.equal(cutClaims(mixed, ["for users"]), mixed);
+  assert.equal(cutClaims("Only this.", ["Only this."]), "Only this.");
+});
+
+test("a post for X is cut to whole sentences until every version fits", () => {
+  const say = (n: number) => `Sentence number ${n} tells one more small thing about the app.`;
+  const english = Array.from({ length: 12 }, (_, i) => say(i + 1)).join(" ");
+  const voice = english.replaceAll("Sentence", "Yeh sentence");
+  const out = fit({ voice, english }, Array.from({ length: 12 }, (_, i) => (i === 10 ? 1 : 0.5)), { voice: Array.from({ length: 12 }, (_, i) => [i + 1]) }, 280);
+  assert.ok(out.voice.length <= 280 && out.english.length <= 280 && out.english.length > 150);
+  assert.ok(out.english.includes(say(11)) && out.english.startsWith(say(1)));
+  assert.equal(cutShort("Only the start.", english), true);
+  assert.equal(cutShort("I built a page.", "I built a page today."), false);
+});
+
+test("a fact in a spoken edit counts as said", () => {
+  assert.equal(saidSoFar({ transcript: "note" }), "note");
+  assert.match(saidSoFar({ transcript: "note", changes: ["Write that I added three tests."] }), /true and was said by the speaker:\n- Write that I added three tests\./);
 });

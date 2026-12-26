@@ -1,9 +1,11 @@
-import { platformName } from "./share";
 import { chatJson, hasStrings, objectOf } from "./chat";
 import { mixesScripts, scriptShare } from "./check";
-import { byDictCode, byId, extraById } from "./languages";
+import { addUsage } from "./cost";
+import { checkFacts } from "./factcheck";
+import { byDictCode, byId, ENGLISH, extraById } from "./languages";
 import { HOOK_QUESTION, HOOKS, REGRET_QUESTIONS } from "./prompts";
 import { sarvamJson } from "./sarvam";
+import { platformName } from "./share";
 import { translateHooks } from "./translate";
 import { HOOK_IDS, type Hook, type HookId, type Platform, type RegretId, type RegretReply, type Usage } from "./types";
 
@@ -24,6 +26,7 @@ export async function makeHooks(req: {
     !!v && typeof v === "object" && HOOK_IDS.every((k) => hasStrings((v as Out)[k], keys));
 
   const own = byDictCode(req.spoken);
+  let checking: Usage = {};
   const { value, usage } = await chatJson(
     HOOKS,
     `Post:
@@ -38,11 +41,20 @@ Platform: ${platformName(req.platform)}
 Write the three hooks now.`,
     objectOf(HOOK_IDS, objectOf(keys)),
     valid,
-    (v) => {
+    async (v) => {
       const bad = HOOK_IDS.find(
         (k) => (own && mixesScripts(v[k].voice, own)) || (!extra && (mixesScripts(v[k].target, target) || scriptShare(v[k].target, target) < 0.4)),
       );
-      return bad ? `Hook ${bad} uses the wrong script. "voice" is ${own?.script ?? "the note's script"}, "target" is ${target.script}. Never mix the two.` : null;
+      if (bad) return `Hook ${bad} uses the wrong script. "voice" is ${own?.script ?? "the note's script"}, "target" is ${target.script}. Never mix the two.`;
+      const foreign = HOOK_IDS.find((k) => scriptShare(v[k].english, ENGLISH) < 0.5);
+      if (foreign) return `Hook ${foreign}: "english" must be in English.`;
+      const plain = HOOK_IDS.map((k) => v[k].english.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim());
+      const twin = HOOK_IDS.find((_, i) => plain.indexOf(plain[i]) !== i);
+      if (twin) return `Hook ${twin} repeats another hook. Open it on a different fact from the post.`;
+      // A hook sits on top of the post, so it has to be as true as the post.
+      const claims = await checkFacts(req.post, HOOK_IDS.map((k) => v[k].english).join("\n"))
+        .then((r) => { checking = addUsage(checking, r.usage); return r.claims; }, () => []);
+      return claims.length ? `The post does not say this: ${claims.map((c) => `"${c.quote}"`).join(", ")}. Rewrite those hooks with only what the post says.` : null;
     },
   );
 
@@ -58,7 +70,7 @@ Write the three hooks now.`,
   });
   return {
     hooks: HOOK_IDS.map((id) => ({ id, ...value[id], p: r.answers.hook.probabilities[id] ?? 0 })),
-    usage: { ...usage, ...translated?.usage, prismIn: r.usage.input_tokens },
+    usage: { ...addUsage(usage, checking), ...translated?.usage, prismIn: r.usage.input_tokens },
   };
 }
 

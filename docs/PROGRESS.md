@@ -21,6 +21,7 @@ A box is ticked only when its "done when" was seen working.
 - [ ] **Block B**: error banners, waits that name the step, mobile layout, share and dev flags work. Still to do: a stranger uses it without help.
 - [x] Post on LinkedIn and X, with the right length for each. On phones LinkedIn goes through the share sheet (not yet seen on a real phone)
 - [x] Louder look, asked for on 26 Dec: orange opening screen, language buttons in ten scripts, wide waveform, big hook scores
+- [x] Nothing you did not say: a second model checks every version, and the third one is written from the finished English. Short test notes went from 9 flagged versions in 18 runs to 0 in 17
 - [ ] **Block C**: `docs/languages/` and README v1 are done. Still to do: demo take 1 and its fix list.
 
 ## Day 4, 29 Dec: it ships
@@ -36,6 +37,7 @@ A box is ticked only when its "done when" was seen working.
 - [x] Document AI: photo or PDF for spelling and numbers
 - [x] Post on LinkedIn and X, with the right length for each. On phones LinkedIn goes through the share sheet (not yet seen on a real phone)
 - [x] Louder look, asked for on 26 Dec: orange opening screen, language buttons in ten scripts, wide waveform, big hook scores
+- [x] Nothing you did not say: a second model checks every version, and the third one is written from the finished English. Short test notes went from 9 flagged versions in 18 runs to 0 in 17
 - [ ] **Block C**: phone check on mobile data, repo check, language evidence check
 
 ## Where the live API differs from the brief

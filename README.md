@@ -31,7 +31,7 @@ Writing about your own work feels like bragging, and doing it in three languages
 | Sarvam 105B | `POST /v2/chat/completions` | `sarvam-105b` | Three versions of the post, three hooks | ₹10 in, ₹25 out per 1M tokens |
 | Sarvam Prism | `POST /v2/systemone` | `sarvam-prism` | Ranks the hooks, scores the regret check, and picks which sentences stay when you ask for a shorter post | ₹4 per 1M input tokens |
 | Saaras | `POST /speech-to-text` | `saaras:v4`, translate mode | Hears a spoken change in any language and returns it in English | ₹0.49 per minute |
-| Token Factory | `POST /v2/chat/completions` | `deepseekv4.1-flash-1214` | Checks the post against the note, so the writer does not mark its own work | ₹14 in, ₹55 out per 1M tokens |
+| Token Factory | `POST /v2/chat/completions` | `deepseekv4.1-flash-1214` | Checks every version and hook against the note before you see it, so the writer does not mark its own work. Unsupported lines are rewritten or cut | ₹14 in, ₹55 out per 1M tokens |
 | Document AI | `POST /doc-ai/v1/job/parse` | | Reads an attached photo or PDF | ₹0.50 per page |
 | Sarvam Translate | `POST /translate` | `sarvam-translate:v1` | Twelve more languages, text only | ₹2 per 1,000 characters |
 | Voice cloning | `POST /voices/create`, `/voices/clone` | | Reads posts back in your voice | ₹2 per 1,000 characters |

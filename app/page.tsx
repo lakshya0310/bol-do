@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { cacheAudio, cachedAudio, toFile } from "@/lib/audio";
 import { api, ApiError, flag, post, store } from "@/lib/client";
+import { saidSoFar } from "@/lib/check";
 import { addUsage, fmt, rupees, STOP_TTS_AT, WARN_AT } from "@/lib/cost";
 import { sha256 } from "@/lib/hash";
 import { byDictCode, byId, DEFAULT_TARGET, ENGLISH, extraById, LANGS, targetLabel } from "@/lib/languages";
@@ -148,7 +149,7 @@ export default function Home() {
 
   // ---- Writing ----
 
-  /** `english` is only needed for text-only languages, which are translated and not written. */
+  /** `english` is the finished English, which the third version is written or translated from. */
   async function write(
     part: "own" | "target", platform: Platform, targetId: string, english = "",
     edit?: { changes: string[]; current: Partial<Record<PaneId, string>>; alreadyCut?: boolean },
@@ -160,7 +161,7 @@ export default function Home() {
       ? api("/api/translate", post({ text: english, langId: targetId, hooks }), onWait)
       : api("/api/write", post({
           transcript: st.transcript, facts: st.facts, spoken: st.spoken, platform, part, targetId, hooks,
-          reference: st.reference?.text, changes: edit?.changes ?? st.changes, current: edit?.current, alreadyCut: edit?.alreadyCut,
+          reference: st.reference?.text, changes: edit?.changes ?? st.changes, current: edit?.current, english: part === "target" && !edit ? english : undefined, alreadyCut: edit?.alreadyCut,
         }), onWait);
     const reply: WriteReply = await (await request).json();
     spend(reply.usage);
@@ -181,16 +182,14 @@ export default function Home() {
         if (id === run.current) dispatch({ type: "wrote", platform, targetId, reply, scrub });
         return reply;
       };
-      const extra = Boolean(extraById(targetId));
-      const [own] = await Promise.all([needOwn ? land("own") : null, needTarget && !extra ? land("target") : null]);
+      const own = needOwn ? await land("own") : null;
       if (id !== run.current) return;
       const english = own?.english ? scrub(own.english).text : baseText(latest.current, paneKey(platform, "english", targetId));
-      if (needTarget && extra) await land("target", english);
-      if (id !== run.current) return;
-      dispatch({ type: "stage", stage: "reviewing" });
       const voice = own?.voice ? scrub(own.voice).text : have[paneKey(platform, "voice", targetId)]?.text;
       if (!voice) return;
-      await Promise.all([latest.current.hooks.length ? null : loadHooks(voice, platform), checkRegret(voice, platform), checkClaims(english)]);
+      dispatch({ type: "stage", stage: "reviewing" });
+      // The third version follows the English, and the hooks and checks need not wait for it.
+      await Promise.all([needTarget ? land("target", english) : null, latest.current.hooks.length ? null : loadHooks(voice, platform), checkRegret(voice, platform), checkClaims(english)]);
     } catch (e) {
       if (id === run.current) fail(e, () => writeAll(platform), "reviewing");
     }
@@ -233,7 +232,7 @@ export default function Home() {
     if (!english.trim()) return;
     const id = run.current;
     const { transcript, reference, changes } = latest.current;
-    const source = [transcript, ...changes, reference ? `From an attached document: ${reference.text}` : ""].filter(Boolean).join("\n");
+    const source = saidSoFar({ transcript, changes, reference: reference?.text });
     dispatch({ type: "set", patch: { claims: null } });
     try {
       const key = await sha256(`${source}|${english}`);

@@ -31,7 +31,7 @@ export async function chatJson<T>(
   user: string,
   schema: object,
   valid: (v: unknown) => v is T,
-  problem: (v: T) => string | null,
+  problem: (v: T) => string | null | Promise<string | null>,
   { model = "sarvam-105b", temperature = 0.6 }: { model?: string; temperature?: number } = {},
 ): Promise<{ value: T; usage: Usage }> {
   const usage: Required<Pick<Usage, "chatIn" | "chatCached" | "chatOut">> = { chatIn: 0, chatCached: 0, chatOut: 0 };
@@ -66,7 +66,7 @@ export async function chatJson<T>(
       continue;
     }
     last = parsed;
-    const fix = problem(parsed);
+    const fix = await problem(parsed);
     if (!fix || qualityRetries === 2) break;
     qualityRetries++;
     messages = [...base, { role: "assistant", content }, { role: "user", content: `${fix} Return the full JSON again.` }];

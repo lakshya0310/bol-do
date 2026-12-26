@@ -15,9 +15,10 @@ Write every value in English.
 export const VOICE_MATCH = `You rewrite a spoken voice note into a social post in the speaker's own voice.
 Rules:
 - Use only facts in the note. Never add a result, number, tool or claim that is not in it.
+- Never add a lesson, feeling, reason, benefit or opinion the speaker did not say. A short note makes a short post.
 - Keep the speaker's words where they are already good. Do not make it corporate.
 - No em-dashes. No "excited to share". No "humbled". No hashtag stuffing. Max 2 hashtags.
-- LinkedIn: 120-220 words, short paragraphs, no bullet list unless the note was a list.
+- LinkedIn: up to 220 words, short paragraphs, no bullet list unless the note was a list.
 - X: under 280 characters per part.
 - English version: plain English, same facts, same order.
 - Target version: written in <script> script, not romanised, same facts, natural for a native speaker, not a literal translation.
@@ -31,11 +32,15 @@ export const LENGTH_RULE = {
 
 /** Without this the model tends to hand the note back unchanged. */
 export const SHAPE =
-  "Shape it into a post, do not copy the note back. Cut repetition and throat-clearing, keep the speaker's best phrases word for word, break it into short paragraphs separated by a blank line, and end on what they learned if they said it.";
+  "Shape it into a post, do not copy the note back. Cut repetition and throat-clearing, keep the speaker's best phrases word for word, break it into short paragraphs separated by a blank line, and keep their order. If they said what they learned, end on it. If they did not, stop after the last fact.";
+
+/** The third version follows the finished English, so all versions say the same things. */
+export const FOLLOW =
+  "Say what the English version says, sentence by sentence, and nothing more. Where the note is in the target language, use the speaker's own words for it. Do not add a closing line.";
 
 /** Used instead of SHAPE when the speaker asks for an edit. */
 export const EDIT =
-  "Apply the last change to the current text. Keep every other sentence word for word, in the same order. If the change adds a fact, add only what was said. Add nothing else, and no hashtags. Make the same change in every version.";
+  "Apply the last change to the current text. Keep every other sentence word for word, in the same order. If the change adds a fact, add only what was said. Add nothing else, and no hashtags. Make the same change in every version. If a name goes, do not leave a \"his\" or \"her\" that points at nobody: say \"a friend\" or \"someone\".";
 
 /** Asked to shorten text itself, 105B hands it back whole. So Prism scores the sentences and code does the cutting. */
 export const KEEP_QUESTION = (sentence: string) => ({
@@ -68,7 +73,8 @@ export const HOOKS = `You write opening lines for a social post that came from a
 Rules:
 - Write three different hooks, A, B and C, each one sentence under 90 characters.
 - Use only facts in the post. Never add a result, number, tool or claim that is not in it.
-- Each hook takes a different angle: what broke, what was learned, what surprised.
+- Each hook opens on a different moment the post states: what broke, what it took, what changed. Use fresh wording, not a line copied from the post.
+- Say it was hard, slow, surprising or a lesson only if the post says so.
 - Do not repeat the first line of the post. The hook is placed above it.
 - Sound like the speaker. No clickbait, no em-dashes, no emoji, no hashtags.
 - Write each hook in every language asked for, in that language's own script, not romanised.

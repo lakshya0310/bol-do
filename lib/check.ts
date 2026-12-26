@@ -60,6 +60,36 @@ export const splitSentences = (s: string) =>
     p.split(/(?<=[.!?।])\s+/).filter((x) => x.trim()).map((text) => ({ text: text.trim(), paragraph })),
   );
 
+/**
+ * Takes out the sentences a fact check quoted. A quote that is only a small part of its sentence stays,
+ * because cutting it would lose something true, and so does everything when nothing would be left.
+ */
+export function cutClaims(text: string, quotes: string[]): string {
+  const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+  const unsaid = (s: string) => quotes.some((q) => flat(q).includes(flat(s)) || (flat(s).includes(flat(q)) && flat(q).length > flat(s).length / 2));
+  const kept = text.split(/\n{2,}/).map((p) => p.split(/(?<=[.!?।])\s+/).filter((s) => !unsaid(s)).join(" ").trim()).filter(Boolean).join("\n\n");
+  return kept || text;
+}
+
+/**
+ * Everything that counts as said, for the fact check. Spoken edits need a label: without one the checker takes
+ * "write that I added three tests" for an order, and calls the tests invented.
+ */
+export function saidSoFar({ transcript, changes = [], reference, earlier = [] }: {
+  transcript: string; changes?: string[]; reference?: string; earlier?: (string | undefined)[];
+}): string {
+  const old = earlier.filter(Boolean);
+  return [
+    transcript,
+    changes.length && `Later the speaker asked for these edits. Every fact named in them is true and was said by the speaker:\n${changes.map((c) => `- ${c}`).join("\n")}`,
+    old.length && `The speaker has already read and accepted this text, so everything in it is true:\n${old.join("\n\n")}`,
+    reference && `From an attached document:\n${reference}`,
+  ].filter(Boolean).join("\n\n");
+}
+
+/** True when most of the note is missing: now and then the model stops after one paragraph. */
+export const cutShort = (post: string, from: string) => post.length < Math.min(from.length, 1000) * 0.4;
+
 /** The change without its "make it shorter" part, once that part has been done. */
 export const withoutShorten = (change: string) =>
   SHORTEN.reduce((s, re) => s.replace(re, ""), change)

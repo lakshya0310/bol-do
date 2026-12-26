@@ -10,7 +10,7 @@ type Other = "voice" | "target";
 export type Alignment = Partial<Record<Other, number[][]>>;
 
 // "It worked first time" means nothing once the sentence before it is gone.
-const LEANS_BACK = /^(?:So|It|That|This|These|Those|He|She|They|His|Her|Their|Because of|Which|But|And)\b/;
+const LEANS_BACK = /^(?:So|It|That|This|These|Those|He|She|They|His|Her|Their|Because of|Which|But|And)\b|\b(?:his|her|he|she|him)\b/i;
 
 const pick = (text: string, keep: (n: number) => boolean) => {
   let out = "";
@@ -52,7 +52,32 @@ export function cut<T extends Partial<Record<PaneId, string>> & { english: strin
   return out;
 }
 
-export async function shortenPosts(texts: { voice: string; english: string; target?: string }, change: string, keep: number) {
+type Texts = { voice: string; english: string; target?: string };
+
+export async function shortenPosts(texts: Texts, change: string, keep: number) {
+  const { scores, align, usage } = await weigh(texts, change);
+  return { ...cut(texts, choose(texts.english, scores, keep), align), usage };
+}
+
+/** Cuts until every version is within `max` characters. Asked to do this itself, 105B often stays over. */
+export async function fitPosts(texts: Texts, max: number) {
+  const { scores, align, usage } = await weigh(texts, "Make it short enough for X.");
+  return { ...fit(texts, scores, align, max), usage };
+}
+
+export function fit<T extends Texts>(texts: T, scores: number[], align: Alignment, max: number): T {
+  let out = texts;
+  // The opening sentence says what the post is about, and the rest makes no sense without it.
+  const ranked = scores.map((s, i) => (i === 0 ? Infinity : s));
+  for (let keep = 0.95; keep > 0; keep -= 0.05) {
+    out = cut(texts, choose(texts.english, ranked, keep), align);
+    if ([out.voice, out.english, out.target ?? ""].every((t) => [...t].length <= max)) break;
+  }
+  return out;
+}
+
+/** How much each English sentence matters, and which sentences of the other versions match it. */
+async function weigh(texts: Texts, change: string) {
   const english = splitSentences(texts.english);
   const others = (["voice", "target"] as Other[]).filter((p) => texts[p]);
   const list = (text: string) => splitSentences(text).map((s, i) => `${i + 1}. ${s.text}`).join("\n");
@@ -88,5 +113,5 @@ export async function shortenPosts(texts: { voice: string; english: string; targ
   ]);
   const scores = english.map((_, i) => prism.answers[`s${i + 1}`]?.noul ?? 0);
   const usage: Usage = addUsage(aligned.usage, { prismIn: prism.usage.input_tokens });
-  return { ...cut(texts, choose(texts.english, scores, keep), aligned.value), usage };
+  return { scores, align: aligned.value as Alignment, usage };
 }

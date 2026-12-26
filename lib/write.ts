@@ -1,10 +1,11 @@
 import { chatJson, hasStrings, objectOf } from "./chat";
-import { asksMore, leakedOrder, mixesScripts, newNumbers, removedNames, scriptShare, shortenTo, splitSentences, stillToDo, tooLong, withoutShorten } from "./check";
+import { asksMore, cutClaims, cutShort, leakedOrder, mixesScripts, newNumbers, removedNames, saidSoFar, scriptShare, shortenTo, splitSentences, stillToDo, tooLong, withoutShorten } from "./check";
 import { addUsage } from "./cost";
 import { byDictCode, byId, ENGLISH } from "./languages";
-import { EDIT, LENGTH_RULE, REFERENCE_RULE, SHAPE, VOICE_MATCH } from "./prompts";
-import { shortenPosts } from "./shorten";
-import { HOOK_IDS, type HookId, type PaneId, type WriteReply, type WriteRequest } from "./types";
+import { checkFacts } from "./factcheck";
+import { EDIT, FOLLOW, LENGTH_RULE, REFERENCE_RULE, SHAPE, VOICE_MATCH } from "./prompts";
+import { fitPosts, shortenPosts } from "./shorten";
+import { type Claim, HOOK_IDS, type HookId, type PaneId, type Usage, type WriteReply, type WriteRequest } from "./types";
 
 const clean = (s: string) => s.replace(/\s*[—–]\s*/g, ", ").trim();
 
@@ -31,7 +32,9 @@ async function compose(req: WriteRequest): Promise<WriteReply> {
   const panes: PaneId[] = req.part === "own" ? ["voice", "english"] : ["target"];
   const langOf = { voice: own, english: ENGLISH, target };
   const changes = req.changes ?? [];
-  const source = [req.transcript, ...(req.facts?.facts ?? []), req.reference ?? "", ...changes].join("\n");
+  const source = [req.transcript, ...(req.facts?.facts ?? []), req.reference ?? "", ...changes, req.english ?? ""].join("\n");
+  // Text already on screen counts as said: the speaker may have typed a fact in.
+  const said = saidSoFar({ transcript: req.transcript, changes, reference: req.reference, earlier: [req.english, ...Object.values(req.current ?? {})] });
   const quote = (s: string) => `"""\n${s.replaceAll('"""', '"')}\n"""`;
 
   const keys = [...panes, ...(req.hooks ? ["hooks"] : [])];
@@ -54,14 +57,17 @@ async function compose(req: WriteRequest): Promise<WriteReply> {
           : ""
       }`
     : "";
+  const follow = req.part === "target" && !req.current && req.english;
+  const english = follow ? `\n\nThe English version, already finished:\n${quote(req.english!)}` : "";
   // With the note in view, the model puts back the sentences that were just cut.
-  const note = req.alreadyCut ? "" : `Voice note:
+  // For X the English has been cut to fit, and the note would bring the rest back too.
+  const note = req.alreadyCut || (follow && req.platform === "x") ? "" : `Voice note:
 ${quote(req.transcript)}${facts}`;
-  const user = `${note}${reference}${edits}${current}
+  const user = `${note}${reference}${edits}${current}${english}
 
 Platform: ${LENGTH_RULE[req.platform]}
 ${language}
-${req.current ? EDIT : SHAPE}${carry}
+${req.current ? EDIT : follow ? FOLLOW : SHAPE}${carry}
 
 Write the post now. Return JSON with only these keys: ${keys.join(", ")}. Give each post as an array of strings, one per ${req.platform === "x" ? "line" : "short paragraph of 1 to 3 sentences"}.`;
   const schema = {
@@ -86,31 +92,58 @@ Write the post now. Return JSON with only these keys: ${keys.join(", ")}. Give e
       return lang && lang.id !== "en" && scriptShare(text(v, p), lang) < (p === "voice" ? 0.25 : 0.5);
     });
 
-  const { value, usage } = await chatJson(VOICE_MATCH, user, schema, valid, (v) => {
+  // A second model looks for things the speaker never said. If it is down, the post still gets through.
+  let checking: Usage = {};
+  const seen = new Map<string, Promise<Claim[]>>();
+  const unsaid = (post: string) => {
+    if (!seen.has(post))
+      seen.set(post, checkFacts(said, post).then((r) => { checking = addUsage(checking, r.usage); return r.claims; }).catch(() => []));
+    return seen.get(post)!;
+  };
+
+  const { value, usage } = await chatJson(VOICE_MATCH, user, schema, valid, async (v) => {
     const r = romanised(v);
     if (r) return `"${r}" is romanised. Write in ${langOf[r]!.script} script only.`;
     const mixed = panes.find((p) => langOf[p] && mixesScripts(text(v, p), langOf[p]!));
     if (mixed) return `"${mixed}" mixes in a third script. Use ${langOf[mixed]!.script} script and Latin letters only.`;
     const long = panes.find((p) => tooLong(text(v, p), req.platform));
     if (long) return `"${long}" is too long. ${LENGTH_RULE[req.platform]}`;
+    const part = !req.current && req.platform === "linkedin" && panes.find((p) => cutShort(text(v, p), req.english ?? req.transcript));
+    if (part) return `"${part}" stops early and leaves out most of what was said. Write the whole post.`;
     const leak = panes.map((p) => leakedOrder(text(v, p), changes.join(". "))).find(Boolean);
     if (leak) return `"${leak}" is an instruction to you, not part of the post. Take that sentence out and do what it says.`;
     const name = req.current && removedNames(changes.at(-1) ?? "").find((n) => panes.some((p) => new RegExp(`\\b${n}\\b`, "i").test(text(v, p))));
     if (name) return `"${name}" is still in the post. Take the name out, and do not say that you did.`;
     // The third version is matched to the finished English, so extra sentences mean something was not taken out.
-    const english = req.part === "target" && req.current?.english;
+    const english = req.part === "target" && (req.current?.english ?? req.english);
     if (english && splitSentences(text(v, "target")).length > splitSentences(english).length + 1)
       return `"target" says more than the English version. Give only what these ${splitSentences(english).length} sentences say:\n${quote(english)}`;
     const invented = panes.flatMap((p) => newNumbers(text(v, p), source));
     if (invented.length)
       return `These numbers are not in the note as digits: ${[...new Set(invented)].join(", ")}. Keep one only if the speaker said it in words. Remove any other.`;
+    const claims = (await Promise.all(panes.map((p) => unsaid(text(v, p))))).flat();
+    if (claims.length)
+      return `The speaker never said this:\n${claims.map((c) => `- "${c.quote}"`).join("\n")}\nTake it out of every version, put nothing in its place, and keep every other sentence as it is.`;
     return null;
   });
 
   const reply: WriteReply = { warnings: {}, usage, hooks: value.hooks };
+  const left = await Promise.all(panes.map((p) => unsaid(text(value, p))));
+  reply.usage = addUsage(usage, checking);
+  for (const [i, p] of panes.entries()) reply[p] = cutClaims(text(value, p), left[i].map((c) => c.quote));
+
+  if (req.platform === "x" && panes.some((p) => tooLong(reply[p]!, "x"))) {
+    const against = reply.english ?? req.english ?? req.current?.english;
+    const main = reply.voice ?? reply.target;
+    if (against && main) {
+      const short = await fitPosts({ voice: main, english: against }, 280);
+      reply.usage = addUsage(reply.usage, short.usage);
+      if (req.part === "own") Object.assign(reply, { voice: short.voice, english: short.english });
+      else reply.target = short.voice;
+    }
+  }
   for (const p of panes) {
-    reply[p] = text(value, p);
-    const extra = newNumbers(reply[p], source);
+    const extra = newNumbers(reply[p]!, source);
     if (extra.length) reply.warnings[p] = `Check ${extra.join(", ")}: not in your note as a digit.`;
   }
   return reply;
