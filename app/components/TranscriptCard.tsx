@@ -1,7 +1,9 @@
 import type { Correction } from "@/lib/types";
 
-export function TranscriptCard({ text, language, corrections, degraded, busy, onChange, onConfirm, onRetry }: {
+export function TranscriptCard({ text, language, corrections, degraded, busy, file, onFile, onRemoveFile, onChange, onConfirm, onRetry }: {
   text: string; language: string; corrections: Correction[]; degraded: boolean; busy: boolean;
+  file: { name: string; status: "reading" | "done" | "failed"; problem?: string } | null;
+  onFile: (f: File) => void; onRemoveFile: () => void;
   onChange: (s: string) => void; onConfirm: () => void; onRetry: () => void;
 }) {
   return (
@@ -29,7 +31,23 @@ export function TranscriptCard({ text, language, corrections, degraded, busy, on
           What I changed: {[...new Set(corrections.map((c) => `${c.heard} → ${c.wrote}`))].join(", ")}
         </p>
       )}
-      <button className="btn btn-main mt-4 w-full md:w-auto" disabled={busy || !text.trim()} onClick={onConfirm}>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <label className="btn inline-flex cursor-pointer items-center focus-within:outline-2 focus-within:outline-accent">
+          {file ? "Use another file" : "Add a photo or PDF"}
+          <input
+            type="file" accept="image/jpeg,image/png,application/pdf" className="sr-only" disabled={busy || file?.status === "reading"}
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); }}
+          />
+        </label>
+        {file && <button className="btn" onClick={onRemoveFile}>Remove</button>}
+        <p role="status" className="min-w-0 grow basis-60 text-meta text-dim">
+          {!file ? "Optional. A slide, poster or certificate, so names and numbers come out right."
+            : file.status === "reading" ? `Reading ${file.name}…`
+            : file.status === "done" ? `Read ${file.name}. It is used for spelling and numbers only.`
+            : (file.problem ?? "I could not read that file. You can carry on without it.")}
+        </p>
+      </div>
+      <button className="btn btn-main mt-4 w-full md:w-auto" disabled={busy || !text.trim() || file?.status === "reading"} onClick={onConfirm}>
         Looks right, write it
       </button>
     </section>

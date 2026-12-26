@@ -43,6 +43,7 @@ export function PostPane({ title, pane, platform, busyLine, voiceLine, speak, on
           <textarea
             ref={box}
             aria-label="Post text"
+            dir="auto"
             value={text}
             onChange={(e) => onEdit(e.target.value)}
             onBlur={onBlur}

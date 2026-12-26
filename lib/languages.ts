@@ -29,10 +29,30 @@ export const ENGLISH: Lang = {
   dict: "en-IN", tts: "en-IN", persona: "aparna_en_companion",
 };
 
+/** Languages Bulbul cannot speak. Text only, through Sarvam Translate, and not part of the ten-language claim. */
+export type ExtraLang = { id: string; label: string; native: string; code: string };
+export const EXTRA: ExtraLang[] = [
+  { id: "as", label: "Assamese", native: "অসমীয়া", code: "as-IN" },
+  { id: "brx", label: "Bodo", native: "बर'", code: "brx-IN" },
+  { id: "doi", label: "Dogri", native: "डोगरी", code: "doi-IN" },
+  { id: "ks", label: "Kashmiri", native: "کٲشُر", code: "ks-IN" },
+  { id: "kok", label: "Konkani", native: "कोंकणी", code: "kok-IN" },
+  { id: "mai", label: "Maithili", native: "मैथिली", code: "mai-IN" },
+  { id: "mni", label: "Manipuri", native: "ꯃꯩꯇꯩꯂꯣꯟ", code: "mni-IN" },
+  { id: "ne", label: "Nepali", native: "नेपाली", code: "ne-IN" },
+  { id: "sa", label: "Sanskrit", native: "संस्कृतम्", code: "sa-IN" },
+  { id: "sat", label: "Santali", native: "ᱥᱟᱱᱛᱟᱲᱤ", code: "sat-IN" },
+  { id: "sd", label: "Sindhi", native: "सिन्धी", code: "sd-IN" },
+  { id: "ur", label: "Urdu", native: "اردو", code: "ur-IN" },
+];
+export const extraById = (id: string) => EXTRA.find((l) => l.id === id);
+
 export const DEFAULT_TARGET = "hi";
+/** One of the ten. Check extraById first: an unknown id falls back to Hindi here. */
 export const byId = (id: string) => LANGS.find((l) => l.id === id) ?? LANGS[0];
+export const targetLabel = (id: string) => (extraById(id) ?? byId(id)).label;
 /** Any language the app can speak, English included; undefined for the rest. */
 export const spoken = (id: string) => (id === "en" ? ENGLISH : LANGS.find((l) => l.id === id));
 export const byDictCode = (code: string | null) =>
   [...LANGS, ENGLISH].find((l) => l.dict === code || l.tts === code);
-export const optionLabel = (l: Lang) => (l.id === "en" ? "English" : `${l.native} (${l.label})`);
+export const optionLabel = (l: { id: string; native: string; label: string }) => (l.id === "en" ? "English" : `${l.native} (${l.label})`);

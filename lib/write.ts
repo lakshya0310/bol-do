@@ -1,7 +1,7 @@
 import { chatJson, hasStrings, objectOf } from "./chat";
 import { mixesScripts, newNumbers, scriptShare, tooLong } from "./check";
 import { byDictCode, byId, ENGLISH } from "./languages";
-import { LENGTH_RULE, SHAPE, VOICE_MATCH } from "./prompts";
+import { EDIT, LENGTH_RULE, REFERENCE_RULE, SHAPE, VOICE_MATCH } from "./prompts";
 import { HOOK_IDS, type HookId, type PaneId, type WriteReply, type WriteRequest } from "./types";
 
 const clean = (s: string) => s.replace(/\s*[—–]\s*/g, ", ").trim();
@@ -11,7 +11,9 @@ export async function writePosts(req: WriteRequest): Promise<WriteReply> {
   const target = byId(req.targetId);
   const panes: PaneId[] = req.part === "own" ? ["voice", "english"] : ["target"];
   const langOf = { voice: own, english: ENGLISH, target };
-  const source = `${req.transcript}\n${(req.facts?.facts ?? []).join("\n")}`;
+  const changes = req.changes ?? [];
+  const source = [req.transcript, ...(req.facts?.facts ?? []), req.reference ?? "", ...changes].join("\n");
+  const quote = (s: string) => `"""\n${s.replaceAll('"""', '"')}\n"""`;
 
   const keys = [...panes, ...(req.hooks ? ["hooks"] : [])];
   const facts = req.facts?.facts?.length ? `\n\nFacts in the note:\n${req.facts.facts.map((f) => `- ${f}`).join("\n")}` : "";
@@ -22,14 +24,23 @@ export async function writePosts(req: WriteRequest): Promise<WriteReply> {
   const carry = req.hooks
     ? `\n\nAlso return "hooks": these three lines in ${target.label}, ${target.script} script. Do not put them in the post.\n${HOOK_IDS.map((k) => `${k}: ${req.hooks![k]}`).join("\n")}`
     : "";
+  const reference = req.reference ? `\n\nAttached text:\n${quote(req.reference)}\n${REFERENCE_RULE}` : "";
+  const edits = changes.length
+    ? `\n\nChanges the speaker asked for afterwards, oldest first. They count as part of the note:\n${changes.map((c) => `- ${c}`).join("\n")}`
+    : "";
+  const current = req.current
+    ? `\n\nCurrent text:\n${panes.map((p) => `${p}:\n${quote(req.current![p] ?? "")}`).join("\n")}${
+        req.part === "target" && req.current.english
+          ? `\n\nThe English version, with the change already made:\n${quote(req.current.english)}\nEnd up with the same content as this: drop any sentence it no longer has, add any it gained.`
+          : ""
+      }`
+    : "";
   const user = `Voice note:
-"""
-${req.transcript}
-"""${facts}
+${quote(req.transcript)}${facts}${reference}${edits}${current}
 
 Platform: ${LENGTH_RULE[req.platform]}
 ${language}
-${SHAPE}${carry}
+${req.current ? EDIT : SHAPE}${carry}
 
 Write the post now. Return JSON with only these keys: ${keys.join(", ")}. Give each post as an array of strings, one per ${req.platform === "x" ? "line" : "short paragraph of 1 to 3 sentences"}.`;
   const schema = {

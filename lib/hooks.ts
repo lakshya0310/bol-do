@@ -1,8 +1,9 @@
 import { chatJson, hasStrings, objectOf } from "./chat";
 import { mixesScripts, scriptShare } from "./check";
-import { byDictCode, byId } from "./languages";
+import { byDictCode, byId, extraById } from "./languages";
 import { HOOK_QUESTION, HOOKS, REGRET_QUESTIONS } from "./prompts";
 import { sarvamJson } from "./sarvam";
+import { translateHooks } from "./translate";
 import { HOOK_IDS, type Hook, type HookId, type Platform, type RegretId, type RegretReply, type Usage } from "./types";
 
 type Prism<A> = { answers: A; usage: { input_tokens: number } };
@@ -14,10 +15,13 @@ export async function makeHooks(req: {
   spoken: string | null;
   targetId: string;
 }): Promise<{ hooks: Hook[]; usage: Usage }> {
+  // 105B writes the ten languages. For a text-only one, the English hooks go through Translate.
+  const extra = extraById(req.targetId);
   const target = byId(req.targetId);
+  const keys = extra ? ["voice", "english"] : ["voice", "english", "target"];
   type Out = Record<HookId, { voice: string; english: string; target: string }>;
   const valid = (v: unknown): v is Out =>
-    !!v && typeof v === "object" && HOOK_IDS.every((k) => hasStrings((v as Out)[k], ["voice", "english", "target"]));
+    !!v && typeof v === "object" && HOOK_IDS.every((k) => hasStrings((v as Out)[k], keys));
 
   const own = byDictCode(req.spoken);
   const { value, usage } = await chatJson(
@@ -29,20 +33,24 @@ ${req.post}
 
 Platform: ${platformName(req.platform)}
 "voice" is the language of the post${own ? `, ${own.label}` : ""}: that language in its own script, English words in Latin letters.
-"english" is English. "target" is ${target.label} in ${target.script} script.
+"english" is English.${extra ? ' Leave out "target".' : ` "target" is ${target.label} in ${target.script} script.`}
 
 Write the three hooks now.`,
-    objectOf(HOOK_IDS, objectOf(["voice", "english", "target"])),
+    objectOf(HOOK_IDS, objectOf(keys)),
     valid,
     (v) => {
       const bad = HOOK_IDS.find(
-        (k) => (own && mixesScripts(v[k].voice, own)) || mixesScripts(v[k].target, target) || scriptShare(v[k].target, target) < 0.4,
+        (k) => (own && mixesScripts(v[k].voice, own)) || (!extra && (mixesScripts(v[k].target, target) || scriptShare(v[k].target, target) < 0.4)),
       );
       return bad ? `Hook ${bad} uses the wrong script. "voice" is ${own?.script ?? "the note's script"}, "target" is ${target.script}. Never mix the two.` : null;
     },
   );
 
   const lines = Object.fromEntries(HOOK_IDS.map((k) => [k, value[k].voice])) as Record<HookId, string>;
+  const translated = extra
+    ? await translateHooks(Object.fromEntries(HOOK_IDS.map((k) => [k, value[k].english])) as Record<HookId, string>, extra.id)
+    : null;
+  if (translated) for (const k of HOOK_IDS) value[k].target = translated.hooks[k];
   const r = await sarvamJson<Prism<{ hook: { probabilities: Record<HookId, number> } }>>("/v2/systemone", {
     model: "sarvam-prism",
     state: `Platform: ${platformName(req.platform)}.\nPost:\n${req.post}\n\nHooks:\n${HOOK_IDS.map((k) => `${k}: ${lines[k]}`).join("\n")}`,
@@ -50,7 +58,7 @@ Write the three hooks now.`,
   });
   return {
     hooks: HOOK_IDS.map((id) => ({ id, ...value[id], p: r.answers.hook.probabilities[id] ?? 0 })),
-    usage: { ...usage, prismIn: r.usage.input_tokens },
+    usage: { ...usage, ...translated?.usage, prismIn: r.usage.input_tokens },
   };
 }
 

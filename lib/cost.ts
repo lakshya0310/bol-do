@@ -9,6 +9,11 @@ const RATE: Record<keyof Usage, number> = {
   prismIn: 4 / 1e6,
   ttsChars: 2 / 1000,
   cloneChars: 2 / 1000,
+  translateChars: 2 / 1000,
+  saarasSeconds: 0.49 / 60,
+  docPages: 0.5,
+  factoryIn: 14 / 1e6, // deepseekv4.1-flash, introductory price to the end of 2026
+  factoryOut: 55 / 1e6,
 };
 const KEYS = Object.keys(RATE) as (keyof Usage)[];
 

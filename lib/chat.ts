@@ -22,7 +22,7 @@ function parseJson(raw: string): unknown {
 }
 
 /**
- * One 105B call that must return JSON. `problem` returns null when the answer is usable,
+ * One chat call that must return JSON. `problem` returns null when the answer is usable,
  * or an instruction for the retry. Two retries at most; a parsed answer that still has a
  * problem is returned rather than lost, and the caller decides what to tell the user.
  */
@@ -32,6 +32,7 @@ export async function chatJson<T>(
   schema: object,
   valid: (v: unknown) => v is T,
   problem: (v: T) => string | null,
+  { model = "sarvam-105b", temperature = 0.6 }: { model?: string; temperature?: number } = {},
 ): Promise<{ value: T; usage: Usage }> {
   const usage: Required<Pick<Usage, "chatIn" | "chatCached" | "chatOut">> = { chatIn: 0, chatCached: 0, chatOut: 0 };
   const base = [
@@ -44,9 +45,9 @@ export async function chatJson<T>(
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await sarvamJson<ChatReply>("/v2/chat/completions", {
-      model: "sarvam-105b",
+      model,
       messages,
-      temperature: 0.6,
+      temperature,
       max_tokens: attempt === 0 ? 1200 : 2400,
       // On V2, null leaves thinking on and it eats max_tokens. "none" turns it off.
       reasoning_effort: "none",

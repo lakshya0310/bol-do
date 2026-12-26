@@ -12,6 +12,11 @@ export type Usage = {
   prismIn?: number;
   ttsChars?: number;
   cloneChars?: number;
+  translateChars?: number;
+  saarasSeconds?: number;
+  docPages?: number;
+  factoryIn?: number;
+  factoryOut?: number;
 };
 
 export type Facts = {
@@ -45,6 +50,9 @@ export type WriteRequest = {
   part: "own" | "target"; // own = voice + English
   targetId: string;
   hooks?: { A: string; B: string; C: string }; // English hooks to carry into a new target language
+  reference?: string; // text from an attached photo or document
+  changes?: string[]; // spoken edits, in English, oldest first
+  current?: Partial<Record<PaneId, string>>; // set when the last change edits existing text
 };
 export type WriteReply = {
   voice?: string;
@@ -56,4 +64,7 @@ export type WriteReply = {
 };
 export type RegretId = "too_personal" | "too_salesy" | "names_someone" | "leaks_work";
 export type RegretReply = { answers: Record<RegretId, number>; usage: Usage };
+/** Something in the post that the note does not support. */
+export type Claim = { quote: string; why: string };
+export type DocReply = { state: "running" | "done" | "failed"; text?: string; usage?: Usage };
 export type ApiErrorBody = { status: number; code: string; message: string; retryAfter?: number };

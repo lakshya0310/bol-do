@@ -1,6 +1,6 @@
 import type { Regret } from "@/lib/state";
 import type { PiiKind } from "@/lib/scrub";
-import type { RegretId } from "@/lib/types";
+import type { Claim, RegretId } from "@/lib/types";
 
 const COPY: Record<RegretId, [string, string]> = {
   too_personal: ["Shares something private", "Cut the line you would not say to a stranger."],
@@ -10,8 +10,8 @@ const COPY: Record<RegretId, [string, string]> = {
 };
 const article = (k: PiiKind) => (/^[aeiou]/i.test(k) ? "an" : "a");
 
-export function RegretStrip({ regret, removed, dismissed, onDismiss }: {
-  regret: Regret | null; removed: PiiKind[]; dismissed: string[]; onDismiss: (id: string) => void;
+export function RegretStrip({ regret, claims, removed, dismissed, onDismiss }: {
+  regret: Regret | null; claims: Claim[] | "failed" | null; removed: PiiKind[]; dismissed: string[]; onDismiss: (id: string) => void;
 }) {
   const rows: { id: string; text: string; todo: string; faint?: boolean }[] = [];
   if (regret) {
@@ -21,6 +21,9 @@ export function RegretStrip({ regret, removed, dismissed, onDismiss }: {
     for (const k of regret.found)
       rows.push({ id: `has:${k}`, text: `Contains ${article(k)} ${k}`, todo: "Take it out unless you mean to share it." });
   }
+  if (Array.isArray(claims))
+    for (const c of claims)
+      rows.push({ id: `claim:${c.quote}`, text: `Not in your note: “${c.quote}”`, todo: `${c.why} Cut it, or keep it if it is true.` });
   for (const k of removed)
     rows.push({ id: `cut:${k}`, text: `Contains ${article(k)} ${k}, removed`, todo: "Type it back in if you want it public." });
   const shown = rows.filter((r) => !dismissed.includes(r.id));
@@ -28,7 +31,7 @@ export function RegretStrip({ regret, removed, dismissed, onDismiss }: {
   return (
     <section aria-live="polite">
       <h2 className="mb-2">Before you post</h2>
-      {!regret && !shown.length ? (
+      {(!regret || claims === null) && !shown.length ? (
         <p className="text-dim">Checking for anything you might regret…</p>
       ) : !shown.length ? (
         // The brief asks for green and amber here; they are the only colours beyond the palette.
@@ -46,6 +49,7 @@ export function RegretStrip({ regret, removed, dismissed, onDismiss }: {
           ))}
         </ul>
       )}
+      {claims === "failed" && <p className="mt-2 text-meta text-dim">I could not compare the post with your note this time. Read it once yourself.</p>}
     </section>
   );
 }

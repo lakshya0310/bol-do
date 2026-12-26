@@ -17,9 +17,14 @@ export function mixesScripts(text: string, lang: Lang): boolean {
 const numbers = (s: string) =>
   new Set((toAsciiDigits(s).match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, "")));
 
+const WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
+/** Spoken edits and extracted facts are English, where "three tests" supports a "3" in the post. */
+const spelled = (s: string) =>
+  WORDS.flatMap((w, i) => (new RegExp(`\\b${w}\\b`, "i").test(s) ? [String(i)] : []));
+
 /** Numbers in the post that the note never gives as digits: the likeliest invented fact. */
 export function newNumbers(post: string, source: string): string[] {
-  const known = numbers(source);
+  const known = new Set([...numbers(source), ...spelled(source)]);
   return [...numbers(post)].filter((n) => !known.has(n));
 }
 

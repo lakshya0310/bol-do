@@ -4,16 +4,18 @@ import { cacheAudio, cachedAudio, toFile } from "@/lib/audio";
 import { api, ApiError, flag, post, store } from "@/lib/client";
 import { addUsage, fmt, rupees, STOP_TTS_AT, WARN_AT } from "@/lib/cost";
 import { sha256 } from "@/lib/hash";
-import { byDictCode, byId, DEFAULT_TARGET, ENGLISH, LANGS } from "@/lib/languages";
+import { byDictCode, byId, DEFAULT_TARGET, ENGLISH, extraById, LANGS, targetLabel } from "@/lib/languages";
+import { shrink } from "@/lib/photo";
 import { scrub } from "@/lib/scrub";
-import { initial, paneKey, reducer, type Regret } from "@/lib/state";
-import type { HookId, JobReply, PaneId, Platform, Usage, WriteReply } from "@/lib/types";
+import { baseText, initial, paneKey, reducer, type Regret } from "@/lib/state";
+import type { Claim, DocReply, Hook, HookId, JobReply, PaneId, Platform, Usage, WriteReply } from "@/lib/types";
 import { ErrorBanner } from "./components/ErrorBanner";
 import { HookPicker } from "./components/HookPicker";
 import { LanguagePicker } from "./components/LanguagePicker";
 import { PostPane } from "./components/PostPane";
 import { Recorder } from "./components/Recorder";
 import { RegretStrip } from "./components/RegretStrip";
+import { SayChange } from "./components/SayChange";
 import { SpeakButton } from "./components/SpeakButton";
 import { TranscriptCard } from "./components/TranscriptCard";
 import { VoiceSetup } from "./components/VoiceSetup";
@@ -34,6 +36,9 @@ export default function Home() {
   const [loadingPane, setLoadingPane] = useState<PaneId | null>(null);
   const [cheap, setCheap] = useState(false);
   const [note, setNote] = useState("");
+  const [file, setFile] = useState<{ name: string; status: "reading" | "done" | "failed"; problem?: string } | null>(null);
+  const [changing, setChanging] = useState<"" | "listening" | "changing">("");
+  const [heard, setHeard] = useState("");
 
   // The recording lives in a ref: a re-render must never cost the user their take.
   const take = useRef<Blob | null>(null);
@@ -41,6 +46,8 @@ export default function Home() {
   const retry = useRef<(() => void) | undefined>(undefined);
   const player = useRef<HTMLAudioElement | null>(null);
   const regretCache = useRef(new Map<string, Regret>());
+  const claimCache = useRef(new Map<string, Claim[]>());
+  const fileRun = useRef(0);
   const run = useRef(0); // a new session makes older replies stale
   const latest = useRef(s);
   latest.current = s;
@@ -137,13 +144,21 @@ export default function Home() {
 
   // ---- Writing ----
 
-  async function write(part: "own" | "target", platform: Platform, targetId: string): Promise<WriteReply> {
+  /** `english` is only needed for text-only languages, which are translated and not written. */
+  async function write(
+    part: "own" | "target", platform: Platform, targetId: string, english = "",
+    edit?: { changes: string[]; current: Partial<Record<PaneId, string>> },
+  ): Promise<WriteReply> {
     const st = latest.current;
     const hooks = part === "target" && st.hooks.length && !st.targetHooks[`${targetId}:A`]
       ? Object.fromEntries(st.hooks.map((h) => [h.id, h.english])) : undefined;
-    const reply: WriteReply = await (await api("/api/write", post({
-      transcript: st.transcript, facts: st.facts, spoken: st.spoken, platform, part, targetId, hooks,
-    }), onWait)).json();
+    const request = part === "target" && extraById(targetId)
+      ? api("/api/translate", post({ text: english, langId: targetId, hooks }), onWait)
+      : api("/api/write", post({
+          transcript: st.transcript, facts: st.facts, spoken: st.spoken, platform, part, targetId, hooks,
+          reference: st.reference?.text, changes: edit?.changes ?? st.changes, current: edit?.current,
+        }), onWait);
+    const reply: WriteReply = await (await request).json();
     spend(reply.usage);
     return reply;
   }
@@ -157,31 +172,37 @@ export default function Home() {
       const have = latest.current.panes;
       const needOwn = !have[paneKey(platform, "voice", targetId)];
       const needTarget = !have[paneKey(platform, "target", targetId)];
-      const land = async (part: "own" | "target") => {
-        const reply = await write(part, platform, targetId);
+      const land = async (part: "own" | "target", english?: string) => {
+        const reply = await write(part, platform, targetId, english);
         if (id === run.current) dispatch({ type: "wrote", platform, targetId, reply, scrub });
         return reply;
       };
-      const [own] = await Promise.all([needOwn ? land("own") : null, needTarget ? land("target") : null]);
+      const extra = Boolean(extraById(targetId));
+      const [own] = await Promise.all([needOwn ? land("own") : null, needTarget && !extra ? land("target") : null]);
+      if (id !== run.current) return;
+      const english = own?.english ? scrub(own.english).text : baseText(latest.current, paneKey(platform, "english", targetId));
+      if (needTarget && extra) await land("target", english);
       if (id !== run.current) return;
       dispatch({ type: "stage", stage: "reviewing" });
       const voice = own?.voice ? scrub(own.voice).text : have[paneKey(platform, "voice", targetId)]?.text;
       if (!voice) return;
-      await Promise.all([latest.current.hooks.length ? null : loadHooks(voice, platform), checkRegret(voice, platform)]);
+      await Promise.all([latest.current.hooks.length ? null : loadHooks(voice, platform), checkRegret(voice, platform), checkClaims(english)]);
     } catch (e) {
       if (id === run.current) fail(e, () => writeAll(platform), "reviewing");
     }
   }
 
-  async function loadHooks(voice: string, platform: Platform) {
+  async function loadHooks(voice: string, platform: Platform, applyBest = false) {
     const id = run.current;
     const { spoken, targetId } = latest.current;
     try {
       const r = await (await api("/api/hooks", post({ post: voice, platform, spoken, targetId }), onWait)).json();
       spend(r.usage);
-      if (id === run.current) dispatch({ type: "hooks", hooks: r.hooks, targetId });
+      if (id !== run.current) return;
+      dispatch({ type: "hooks", hooks: r.hooks, targetId });
+      if (applyBest) dispatch({ type: "hook", id: (r.hooks as Hook[]).reduce((a, b) => (b.p > a.p ? b : a)).id });
     } catch (e) {
-      if (id === run.current) fail(e, () => { dispatch({ type: "error", error: null }); void loadHooks(voice, platform); });
+      if (id === run.current) fail(e, () => { dispatch({ type: "error", error: null }); void loadHooks(voice, platform, applyBest); });
     }
   }
 
@@ -203,6 +224,121 @@ export default function Home() {
     }
   }
 
+  // A second opinion, so a failure is mentioned in the strip and never stops anything.
+  async function checkClaims(english: string) {
+    if (!english.trim()) return;
+    const id = run.current;
+    const { transcript, reference, changes } = latest.current;
+    const source = [transcript, ...changes, reference ? `From an attached document: ${reference.text}` : ""].filter(Boolean).join("\n");
+    dispatch({ type: "set", patch: { claims: null } });
+    try {
+      const key = await sha256(`${source}|${english}`);
+      let claims = claimCache.current.get(key);
+      if (!claims) {
+        const j = await (await api("/api/factcheck", post({ source, post: english }), onWait)).json();
+        spend(j.usage);
+        claims = j.claims as Claim[];
+        claimCache.current.set(key, claims);
+      }
+      if (id === run.current) dispatch({ type: "set", patch: { claims } });
+    } catch {
+      if (id === run.current) dispatch({ type: "set", patch: { claims: "failed", wait: 0 } });
+    }
+  }
+
+  // ---- Spoken changes ----
+
+  async function sayChange(blob: Blob, secs: number) {
+    const id = run.current;
+    stop();
+    dispatch({ type: "error", error: null });
+    setHeard("");
+    setChanging("listening");
+    try {
+      const form = new FormData();
+      form.append("file", toFile(blob, "change"));
+      const { text } = await (await api("/api/listen", { method: "POST", body: form }, onWait)).json();
+      spend({ saarasSeconds: secs });
+      if (id !== run.current) return;
+      if (!text) throw new ApiError({ status: 400, code: "bad_request", message: "I did not hear a change in that. Try again, a little closer to the microphone." });
+      await applyChange(text);
+    } catch (e) {
+      if (id === run.current) fail(e, () => void sayChange(blob, secs));
+    } finally {
+      if (id === run.current) setChanging("");
+    }
+  }
+
+  async function applyChange(change: string) {
+    const id = run.current;
+    const st = latest.current;
+    const { platform, targetId } = st;
+    const text = (p: PaneId) => baseText(st, paneKey(platform, p, targetId));
+    const changes = [...st.changes, change];
+    setHeard(change);
+    setChanging("changing");
+    const extra = Boolean(extraById(targetId));
+    // One after the other: edited side by side, the versions can disagree about what was taken out.
+    const own = await write("own", platform, targetId, "", { changes, current: { voice: text("voice"), english: text("english") } });
+    const english = scrub(own.english ?? "").text;
+    const last = await write("target", platform, targetId, english, extra ? undefined : { changes, current: { target: text("target"), english } });
+    if (id !== run.current) return;
+    dispatch({ type: "revised", platform, targetId, change, replies: [own, last], scrub });
+    const voice = scrub(own.voice ?? "").text;
+    void loadHooks(voice, platform, st.applied !== null);
+    void checkRegret(voice, platform);
+    void checkClaims(english);
+  }
+
+  function undoChange() {
+    const last = latest.current.undo.at(-1);
+    if (!last) return;
+    stop();
+    setHeard("");
+    dispatch({ type: "undo" });
+    // The language or platform may have changed since, so fill any gap and check the restored text.
+    setTimeout(() => void writeAll(latest.current.platform), 0);
+  }
+
+  // ---- Attached file ----
+
+  async function readFile(input: File) {
+    const id = ++fileRun.current;
+    const name = input.name.length > 40 ? `${input.name.slice(0, 37)}…` : input.name;
+    dispatch({ type: "set", patch: { reference: null } });
+    setFile({ name, status: "reading" });
+    const failed = (problem?: string) => id === fileRun.current && setFile({ name, status: "failed", problem });
+    try {
+      const small = await shrink(input).catch(() => null);
+      if (!small) return failed("I could not open that picture. Try a JPG or PNG.");
+      if (small.size > 4_000_000) return failed("That file is over 4 MB. Try a photo of the page.");
+      const form = new FormData();
+      form.append("file", small);
+      const { jobId: doc } = await (await api("/api/document", { method: "POST", body: form }, onWait)).json();
+      for (const began = Date.now(); Date.now() - began < 90_000 && id === fileRun.current; ) {
+        await sleep(3000);
+        const r: DocReply = await (await api(`/api/document/${doc}`, {}, onWait)).json();
+        if (r.state === "running") continue;
+        spend(r.usage);
+        if (r.state === "failed" || !r.text) return failed(r.state === "done" ? "I found no text in that file. You can carry on without it." : undefined);
+        if (id !== fileRun.current) return;
+        dispatch({ type: "set", patch: { reference: { name, text: r.text } } });
+        setFile({ name, status: "done" });
+        return;
+      }
+      failed();
+    } catch (e) {
+      if (e instanceof ApiError && e.info.status === 402) fail(e);
+      failed();
+    }
+  }
+
+  function removeFile() {
+    fileRun.current++;
+    setFile(null);
+    dispatch({ type: "set", patch: { reference: null } });
+  }
+
   async function changeTarget(targetId: string) {
     const id = run.current;
     store.set("target", targetId);
@@ -211,7 +347,7 @@ export default function Home() {
     const { platform, panes } = latest.current;
     if (panes[paneKey(platform, "target", targetId)]) return;
     try {
-      const reply = await write("target", platform, targetId);
+      const reply = await write("target", platform, targetId, baseText(latest.current, paneKey(platform, "english", targetId)));
       if (id === run.current) dispatch({ type: "wrote", platform, targetId, reply, scrub });
     } catch (e) {
       if (id === run.current) fail(e, () => changeTarget(targetId));
@@ -309,7 +445,11 @@ export default function Home() {
         busyLine={s.error ? "Not written yet." : busyLine}
         voiceLine={langId ? voiceLine : "Text only, no read-back in this language"}
         onEdit={(text) => { dispatch({ type: "edit", key: paneKey(s.platform, id, s.targetId), text }); }}
-        onBlur={() => p && !broke && void checkRegret(p.text, s.platform)}
+        onBlur={() => {
+          if (!p || broke) return;
+          void checkRegret(p.text, s.platform);
+          if (id === "english") void checkClaims(p.text);
+        }}
         speak={langId && (
           <SpeakButton
             label={id}
@@ -379,6 +519,7 @@ export default function Home() {
             text={s.transcript} corrections={s.corrections} degraded={s.degraded} busy={broke}
             language={spokenLang?.label ?? s.spoken ?? "Language not detected"}
             onChange={(transcript) => dispatch({ type: "set", patch: { transcript } })}
+            file={file} onFile={(f) => void readFile(f)} onRemoveFile={removeFile}
             onRetry={() => take.current && void upload(take.current)}
             onConfirm={() => {
               if (spokenLang) { setSpokenChoice(spokenLang.id); store.set("spoken", spokenLang.id); }
@@ -394,7 +535,7 @@ export default function Home() {
               <div role="group" aria-label="Platform" className="flex gap-2">
                 {(["linkedin", "x"] as Platform[]).map((p) => (
                   <button
-                    key={p} aria-pressed={s.platform === p} disabled={broke || s.stage === "writing"}
+                    key={p} aria-pressed={s.platform === p} disabled={broke || changing !== "" || s.stage === "writing"}
                     className={`btn ${s.platform === p ? "!border-accent text-accent" : ""}`}
                     onClick={() => { if (p !== s.platform) { stop(); void writeAll(p); } }}
                   >
@@ -410,13 +551,20 @@ export default function Home() {
               {pane(
                 "target",
                 <LanguagePicker
-                  label="Third language" langs={LANGS} value={s.targetId}
-                  disabled={broke || (targetWaiting && !s.error)} onChange={(id) => void changeTarget(id)}
+                  extra label="Third language" langs={LANGS} value={s.targetId}
+                  disabled={broke || changing !== "" || ((targetWaiting || !s.hooks.length) && !s.error)} onChange={(id) => void changeTarget(id)}
                 />,
-                s.targetId,
-                `Writing it in ${byId(s.targetId).label}…`,
+                extraById(s.targetId) ? undefined : s.targetId,
+                `Writing it in ${targetLabel(s.targetId)}…`,
               )}
             </div>
+
+            {s.stage !== "writing" && paneOf("voice") && (
+              <SayChange
+                busy={changing} heard={heard} disabled={broke || targetWaiting || !s.hooks.length} canUndo={s.undo.length > 0}
+                onSend={(blob, secs) => void sayChange(blob, secs)} onUndo={undoChange}
+              />
+            )}
 
             {s.hooks.length > 0 ? (
               <HookPicker hooks={s.hooks} applied={s.applied} onPick={(id: HookId) => { stop(); dispatch({ type: "hook", id }); }} />
@@ -426,7 +574,7 @@ export default function Home() {
             {s.stage !== "writing" && (
               <>
                 <RegretStrip
-                  regret={s.regret} removed={removed} dismissed={s.dismissed}
+                  regret={s.regret} claims={s.claims} removed={removed} dismissed={s.dismissed}
                   onDismiss={(id) => dispatch({ type: "set", patch: { dismissed: [...s.dismissed, id] } })}
                 />
                 <div className="flex flex-wrap items-center gap-3">
@@ -439,6 +587,9 @@ export default function Home() {
                       take.current = null;
                       jobId.current = null;
                       setNote("");
+                      setHeard("");
+                      setChanging("");
+                      removeFile();
                       dispatch({ type: "reset" });
                     }}
                   >
@@ -454,7 +605,7 @@ export default function Home() {
 
       <footer className={`p-4 text-center text-meta ${spent >= WARN_AT ? "text-[#ffb547]" : "text-dim"}`}>
         About {fmt(spent)} of Sarvam credits used in this browser: {Math.round(usage.dictateSeconds ?? 0)} s heard,{" "}
-        {((usage.chatIn ?? 0) + (usage.chatCached ?? 0) + (usage.chatOut ?? 0) + (usage.prismIn ?? 0)).toLocaleString("en-IN")} tokens,{" "}
+        {((usage.chatIn ?? 0) + (usage.chatCached ?? 0) + (usage.chatOut ?? 0) + (usage.prismIn ?? 0) + (usage.factoryIn ?? 0) + (usage.factoryOut ?? 0)).toLocaleString("en-IN")} tokens,{" "}
         {((usage.ttsChars ?? 0) + (usage.cloneChars ?? 0)).toLocaleString("en-IN")} characters spoken
       </footer>
     </div>

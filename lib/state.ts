@@ -1,5 +1,5 @@
 import type {
-  ApiErrorBody, Correction, Facts, Hook, HookId, PaneId, Platform, RegretId, WriteReply,
+  ApiErrorBody, Claim, Correction, Facts, Hook, HookId, PaneId, Platform, RegretId, WriteReply,
 } from "./types";
 import type { PiiKind } from "./scrub";
 
@@ -24,6 +24,11 @@ export type State = {
   targetHooks: Record<string, string>;
   applied: HookId | null;
   regret: Regret | null;
+  /** null while checking, "failed" when the check could not run. */
+  claims: Claim[] | "failed" | null;
+  reference: { name: string; text: string } | null;
+  changes: string[];
+  undo: Pick<State, "panes" | "changes" | "hooks" | "targetHooks" | "applied">[];
   dismissed: string[];
   speaking: PaneId | null;
   error: ApiErrorBody | null;
@@ -33,17 +38,21 @@ export type State = {
 export const initial: State = {
   stage: "idle", transcript: "", spoken: null, corrections: [], facts: null, degraded: false,
   platform: "linkedin", targetId: "hi", panes: {}, hooks: [], targetHooks: {}, applied: null,
-  regret: null, dismissed: [], speaking: null, error: null, wait: 0,
+  regret: null, claims: null, reference: null, changes: [], undo: [], dismissed: [], speaking: null, error: null, wait: 0,
 };
 
 export const paneKey = (platform: Platform, pane: PaneId, targetId: string) =>
   pane === "target" ? `${platform}:target:${targetId}` : `${platform}:${pane}`;
 
+type Scrub = (s: string) => { text: string; found: PiiKind[] };
+
 export type Action =
   | { type: "stage"; stage: Stage }
   | { type: "set"; patch: Partial<State> }
   | { type: "transcribed"; text: string; spoken: string | null; corrections: Correction[]; facts: Facts | null; degraded: boolean; targetId: string }
-  | { type: "wrote"; platform: Platform; targetId: string; reply: WriteReply; scrub: (s: string) => { text: string; found: PiiKind[] } }
+  | { type: "wrote"; platform: Platform; targetId: string; reply: WriteReply; scrub: Scrub }
+  | { type: "revised"; platform: Platform; targetId: string; change: string; replies: WriteReply[]; scrub: Scrub }
+  | { type: "undo" }
   | { type: "hooks"; hooks: Hook[]; targetId: string }
   | { type: "hook"; id: HookId }
   | { type: "edit"; key: string; text: string }
@@ -61,6 +70,9 @@ function hookFor(s: State, key: string, id: HookId | null): string {
 const withHook = (text: string, hook: string) => (hook ? `${hook}\n\n${text}` : text);
 const withoutHook = (text: string, hook: string) =>
   hook && text.startsWith(hook) ? text.slice(hook.length).trimStart() : text;
+
+/** A pane's text without the hook on top, for calls that need the post alone. */
+export const baseText = (s: State, key: string) => withoutHook(s.panes[key]?.text ?? "", hookFor(s, key, s.applied));
 
 export function reducer(s: State, a: Action): State {
   switch (a.type) {
@@ -81,6 +93,21 @@ export function reducer(s: State, a: Action): State {
         next.panes[key] = { text: withHook(text, hookFor(next, key, s.applied)), warning: a.reply.warnings[pane], removed: found };
       }
       return next;
+    }
+    case "revised": {
+      // Text for other platforms and languages predates the change, so it is dropped and rewritten on demand.
+      // The hooks go too: one of them may say the very thing the speaker asked to take out.
+      const { panes, changes, hooks, targetHooks, applied } = s;
+      const undo = [...s.undo, { panes, changes, hooks, targetHooks, applied }];
+      const blank: State = { ...s, panes: {}, changes: [...changes, a.change], hooks: [], targetHooks: {}, applied: null, undo };
+      return a.replies.reduce<State>(
+        (st, reply) => reducer(st, { type: "wrote", platform: a.platform, targetId: a.targetId, reply, scrub: a.scrub }),
+        blank,
+      );
+    }
+    case "undo": {
+      const last = s.undo.at(-1);
+      return last ? { ...s, ...last, undo: s.undo.slice(0, -1) } : s;
     }
     case "hooks": {
       const targetHooks = { ...s.targetHooks };

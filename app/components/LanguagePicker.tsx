@@ -1,7 +1,7 @@
-import { type Lang, optionLabel } from "@/lib/languages";
+import { EXTRA, type Lang, optionLabel } from "@/lib/languages";
 
-export function LanguagePicker({ langs, value, onChange, label, disabled, auto }: {
-  langs: Lang[]; value: string; onChange: (id: string) => void; label: string; disabled?: boolean; auto?: boolean;
+export function LanguagePicker({ langs, value, onChange, label, disabled, auto, extra }: {
+  langs: Lang[]; value: string; onChange: (id: string) => void; label: string; disabled?: boolean; auto?: boolean; extra?: boolean;
 }) {
   return (
     <select
@@ -15,6 +15,13 @@ export function LanguagePicker({ langs, value, onChange, label, disabled, auto }
       {langs.map((l) => (
         <option key={l.id} value={l.id}>{optionLabel(l)}</option>
       ))}
+      {extra && (
+        <optgroup label="Text only, no read-back">
+          {EXTRA.map((l) => (
+            <option key={l.id} value={l.id}>{optionLabel(l)}</option>
+          ))}
+        </optgroup>
+      )}
     </select>
   );
 }
