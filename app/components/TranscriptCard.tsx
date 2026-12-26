@@ -9,7 +9,7 @@ export function TranscriptCard({ text, language, corrections, degraded, busy, fi
   return (
     <section className="card rise w-full max-w-2xl p-4 md:p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2>Is this what you said?</h2>
+        <h1 className="font-display text-title font-bold">Is this what you said?</h1>
         <span className="rounded-full border border-line px-3 py-1 text-meta text-dim">{language}</span>
       </div>
       {degraded && (
@@ -24,7 +24,7 @@ export function TranscriptCard({ text, language, corrections, degraded, busy, fi
         onChange={(e) => onChange(e.target.value)}
         maxLength={8000}
         rows={9}
-        className="w-full resize-y rounded-[12px] border border-line bg-bg p-3"
+        className="w-full resize-y rounded-[12px] border border-line bg-bg p-4 text-lead"
       />
       {corrections.length > 0 && (
         <p className="mt-2 text-meta text-dim">
@@ -47,7 +47,7 @@ export function TranscriptCard({ text, language, corrections, degraded, busy, fi
             : (file.problem ?? "I could not read that file. You can carry on without it.")}
         </p>
       </div>
-      <button className="btn btn-main mt-4 w-full md:w-auto" disabled={busy || !text.trim() || file?.status === "reading"} onClick={onConfirm}>
+      <button className="btn btn-main btn-big mt-5 w-full md:w-auto" disabled={busy || !text.trim() || file?.status === "reading"} onClick={onConfirm}>
         Looks right, write it
       </button>
     </section>

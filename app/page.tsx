@@ -17,6 +17,8 @@ import { PostPane } from "./components/PostPane";
 import { Recorder } from "./components/Recorder";
 import { RegretStrip } from "./components/RegretStrip";
 import { SayChange } from "./components/SayChange";
+import { PlatformIcon, Working } from "./components/icons";
+import { SpeakChips } from "./components/SpeakChips";
 import { SpeakButton } from "./components/SpeakButton";
 import { TranscriptCard } from "./components/TranscriptCard";
 import { VoiceSetup } from "./components/VoiceSetup";
@@ -37,6 +39,7 @@ export default function Home() {
   const [loadingPane, setLoadingPane] = useState<PaneId | null>(null);
   const [cheap, setCheap] = useState(false);
   const [note, setNote] = useState("");
+  const [started, setStarted] = useState(false); // the orange opening screen gives way at the first recording
   const [file, setFile] = useState<{ name: string; status: "reading" | "done" | "failed"; problem?: string } | null>(null);
   const [changing, setChanging] = useState<"" | "listening" | "changing">("");
   const [heard, setHeard] = useState("");
@@ -438,6 +441,7 @@ export default function Home() {
   const spent = rupees(usage);
   const drafting = ["writing", "reviewing", "speaking"].includes(s.stage);
   const spokenLang = byDictCode(s.spoken);
+  const opening = s.stage === "idle" && !started;
   const paneOf = (p: PaneId) => s.panes[paneKey(s.platform, p, s.targetId)];
   const removed = [...new Set((["voice", "english", "target"] as PaneId[]).flatMap((p) => paneOf(p)?.removed ?? []))];
   const targetWaiting = !paneOf("target");
@@ -449,6 +453,8 @@ export default function Home() {
       <PostPane
         key={id}
         title={title}
+        mine={id === "voice"}
+        glyph={id === "target" ? undefined : [...(id === "english" ? ENGLISH : spokenLang)?.native ?? "?"][0]}
         pane={p}
         platform={s.platform}
         busyLine={s.error ? "Not written yet." : busyLine}
@@ -496,7 +502,7 @@ export default function Home() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className={`flex min-h-dvh flex-col ${opening ? "flood" : ""}`}>
       <ErrorBanner
         error={s.error} wait={s.wait} spent={fmt(spent)}
         onRetry={retry.current && (() => retry.current?.())}
@@ -504,28 +510,38 @@ export default function Home() {
         onOverride={() => { setOverride(true); dispatch({ type: "error", error: null }); }}
       />
 
+      {!opening && <p className="mx-auto w-full max-w-7xl px-4 pt-4 font-display text-title font-extrabold text-accent md:px-8" lang="hi">बोल दो</p>}
+
       <main className={`mx-auto flex w-full max-w-7xl grow flex-col items-center gap-6 p-4 md:p-8 ${drafting ? "" : "justify-center"}`}>
         {(s.stage === "idle" || s.stage === "recording") && (
-          <>
-            {s.stage === "idle" && (
-              <LanguagePicker
-                auto label="Language you will speak" langs={[...LANGS, ENGLISH]} value={spokenChoice}
-                onChange={(id) => { setSpokenChoice(id); store.set("spoken", id); }}
-              />
+          <div className={opening ? "grid w-full items-center gap-8 lg:grid-cols-[3fr_2fr]" : "contents"}>
+            {opening && (
+              <div className="text-center lg:text-left">
+                <h1 lang="hi" className="font-display text-[clamp(104px,19vw,264px)] font-extrabold leading-[0.95]">बोल दो</h1>
+                <p className="mx-auto max-w-md text-lead font-semibold lg:mx-0">
+                  Talk for about 90 seconds. What did you do today? Get a post in your own language, in your own voice.
+                </p>
+              </div>
             )}
             <Recorder
+              flood={opening}
               soft={90} hard={95} disabled={broke} sendLabel="Use this"
               hint="You have 90 seconds. Say what happened, what broke, what you learned."
-              onRecording={(on) => dispatch({ type: "stage", stage: on ? "recording" : "idle" })}
+              onRecording={(on) => { if (on) setStarted(true); dispatch({ type: "stage", stage: on ? "recording" : "idle" }); }}
               onSend={(blob) => void upload(blob)}
             />
-            {s.stage === "idle" && <h1 className="text-center text-body">Talk for about 90 seconds. What did you do today?</h1>}
-          </>
+            {opening && (
+              <div className="lg:col-span-2">
+                <SpeakChips value={spokenChoice} onChange={(id) => { setSpokenChoice(id); store.set("spoken", id); }} />
+              </div>
+            )}
+          </div>
         )}
 
-        {s.stage === "uploading" && <p role="status">Sending your recording…</p>}
+        {(s.stage === "uploading" || (s.stage === "polling" && !s.error)) && <Working />}
+        {s.stage === "uploading" && <p role="status" className="text-lead">Sending your recording…</p>}
         {s.stage === "polling" && !s.error && (
-          <p role="status" className="text-center">
+          <p role="status" className="text-center text-lead">
             {listenSecs > 25 ? "Still listening. Dictate is finishing the text." : "Listening… (this takes about as long as the recording)"}{" "}
             <span className="tabular-nums text-dim">{Math.round(listenSecs)} s</span>
           </p>
@@ -556,15 +572,15 @@ export default function Home() {
         {drafting && (
           <div className="flex w-full flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1>{s.stage === "writing" ? "Writing it the way you said it…" : "Your post"}</h1>
+              <h1 className="font-display text-mic font-extrabold">{s.stage === "writing" ? "Writing it the way you said it…" : "Your post"}</h1>
               <div role="group" aria-label="Platform" className="flex gap-2">
                 {(["linkedin", "x"] as Platform[]).map((p) => (
                   <button
                     key={p} aria-pressed={s.platform === p} disabled={broke || changing !== "" || s.stage === "writing"}
-                    className={`btn ${s.platform === p ? "!border-accent text-accent" : ""}`}
+                    className={`btn ${s.platform === p ? "!border-accent bg-accent/10 text-accent" : ""}`}
                     onClick={() => { if (p !== s.platform) { stop(); setNote(""); void writeAll(p); } }}
                   >
-                    {platformName(p)}
+                    <PlatformIcon p={p} />{platformName(p)}
                   </button>
                 ))}
               </div>
@@ -605,17 +621,18 @@ export default function Home() {
                 <div className="flex flex-wrap items-center gap-3">
                   {(["linkedin", "x"] as Platform[]).map((p) => (
                     <button
-                      key={p} className={`btn ${p === s.platform ? "btn-main" : ""}`}
+                      key={p} className={`btn btn-big grow md:grow-0 ${p === s.platform ? "btn-main" : ""}`}
                       disabled={!paneOf("voice") || (p !== s.platform && (broke || changing !== ""))}
                       onClick={() => void share(p)}
                     >
-                      Post on {platformName(p)}
+                      <PlatformIcon p={p} />{`Post on ${platformName(p)}`}
                     </button>
                   ))}
                   <button
-                    className="btn"
+                    className="btn btn-big grow md:grow-0"
                     onClick={() => {
                       stop();
+                      setStarted(false);
                       run.current++;
                       take.current = null;
                       jobId.current = null;
@@ -636,7 +653,7 @@ export default function Home() {
         )}
       </main>
 
-      <footer className={`p-4 text-center text-meta ${spent >= WARN_AT ? "text-[#ffb547]" : "text-dim"}`}>
+      <footer className={`p-4 text-center text-meta ${opening ? "" : spent >= WARN_AT ? "text-[#ffb547]" : "text-dim"}`}>
         About {fmt(spent)} of Sarvam credits used in this browser: {Math.round(usage.dictateSeconds ?? 0)} s heard,{" "}
         {((usage.chatIn ?? 0) + (usage.chatCached ?? 0) + (usage.chatOut ?? 0) + (usage.prismIn ?? 0) + (usage.factoryIn ?? 0) + (usage.factoryOut ?? 0)).toLocaleString("en-IN")} tokens,{" "}
         {((usage.ttsChars ?? 0) + (usage.cloneChars ?? 0)).toLocaleString("en-IN")} characters spoken

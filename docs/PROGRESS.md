@@ -20,6 +20,7 @@ A box is ticked only when its "done when" was seen working.
 - [ ] **Block A**: voice create, clone, cache and persona fallback work with a synthetic sample. Still to do: the developer's own voice.
 - [ ] **Block B**: error banners, waits that name the step, mobile layout, share and dev flags work. Still to do: a stranger uses it without help.
 - [x] Post on LinkedIn and X, with the right length for each. On phones LinkedIn goes through the share sheet (not yet seen on a real phone)
+- [x] Louder look, asked for on 26 Dec: orange opening screen, language buttons in ten scripts, wide waveform, big hook scores
 - [ ] **Block C**: `docs/languages/` and README v1 are done. Still to do: demo take 1 and its fix list.
 
 ## Day 4, 29 Dec: it ships
@@ -34,6 +35,7 @@ A box is ticked only when its "done when" was seen working.
 - [x] Saaras: "Say a change", with undo. "Make it shorter" is cut in code: Prism scores each sentence, because 105B hands the text back whole
 - [x] Document AI: photo or PDF for spelling and numbers
 - [x] Post on LinkedIn and X, with the right length for each. On phones LinkedIn goes through the share sheet (not yet seen on a real phone)
+- [x] Louder look, asked for on 26 Dec: orange opening screen, language buttons in ten scripts, wide waveform, big hook scores
 - [ ] **Block C**: phone check on mobile data, repo check, language evidence check
 
 ## Where the live API differs from the brief

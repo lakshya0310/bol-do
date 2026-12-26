@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { Baloo_2 } from "next/font/google";
 import "./globals.css";
+
+// An Indian type family that draws Devanagari and Latin together.
+const display = Baloo_2({ subsets: ["devanagari", "latin"], weight: ["700", "800"], variable: "--font-baloo" });
 
 export const metadata: Metadata = {
   title: "Bol Do",
@@ -9,7 +13,7 @@ export const viewport: Viewport = { themeColor: "#0b0b0f", width: "device-width"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={display.variable}>
       <body>{children}</body>
     </html>
   );

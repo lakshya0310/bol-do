@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { pickMime } from "@/lib/audio";
+import { MicIcon } from "./icons";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -10,12 +11,13 @@ type Props = {
   hint: string;
   sendLabel: string;
   small?: boolean;
+  flood?: boolean; // sitting on the orange opening screen
   disabled?: boolean;
   onRecording: (on: boolean) => void;
   onSend: (blob: Blob, seconds: number) => void;
 };
 
-export function Recorder({ soft, hard, hint, sendLabel, small, disabled, onRecording, onSend }: Props) {
+export function Recorder({ soft, hard, hint, sendLabel, small, flood, disabled, onRecording, onSend }: Props) {
   const [on, setOn] = useState(false);
   const [secs, setSecs] = useState(0);
   const [take, setTake] = useState<{ blob: Blob; url: string; secs: number } | null>(null);
@@ -55,11 +57,11 @@ export function Recorder({ soft, hard, hint, sendLabel, small, disabled, onRecor
         analyser.getByteTimeDomainData(data);
         g.clearRect(0, 0, c.width, c.height);
         g.fillStyle = "#ff6b35";
-        const bars = 24;
+        const bars = 40;
         for (let i = 0; i < bars; i++) {
           const v = Math.abs(data[Math.floor((i / bars) * data.length)] - 128) / 128;
           const h = Math.max(4, Math.min(1, v * 2.5) * c.height);
-          g.fillRect((i * c.width) / bars, (c.height - h) / 2, c.width / bars - 4, h);
+          g.fillRect((i * c.width) / bars, (c.height - h) / 2, c.width / bars - 6, h);
         }
       };
       // WebM blobs often report an infinite duration, so length comes from this timer.
@@ -123,35 +125,36 @@ export function Recorder({ soft, hard, hint, sendLabel, small, disabled, onRecor
     );
 
   return (
-    <div className="flex flex-col items-center gap-5">
+    <div className="flex w-full flex-col items-center gap-5">
+      {on && (
+        <>
+          <p className={`font-display font-bold tabular-nums ${small ? "text-mic" : "text-[88px] leading-none"}`} role="timer">{clock(secs)}</p>
+          <canvas ref={canvas} width={800} height={180} className={`w-full ${small ? "max-w-xs" : "max-w-2xl"}`} aria-hidden />
+        </>
+      )}
       <button
         aria-label={on ? "Stop recording" : "Start recording"}
         disabled={disabled}
         onClick={() => (on ? rec.current?.state === "recording" && rec.current.stop() : start())}
-        className={`flex items-center justify-center rounded-full ${small ? "size-20" : "size-24 md:size-32"} ${
-          on ? "bg-surface ring-2 ring-accent" : "breathe bg-accent text-bg"
-        }`}
+        className="group relative isolate rounded-full"
       >
-        {on ? (
-          <canvas ref={canvas} width={192} height={96} className="w-2/3" />
-        ) : (
-          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <rect x="9" y="3" width="6" height="11" rx="3" />
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-          </svg>
-        )}
+        <span className={`block rounded-full ${on ? "" : flood ? "rings text-bg" : "rings text-accent"}`}>
+          <span className={`flex items-center justify-center rounded-full ${small || on ? "size-20" : "size-36 md:size-48"} ${flood ? "bg-bg text-accent" : "bg-accent text-bg"}`}>
+            {on ? <span className="size-7 rounded-[6px] bg-bg" /> : <MicIcon size={small ? 36 : 72} />}
+          </span>
+        </span>
       </button>
+      {!on && !small && <p className="mt-6 text-lead font-semibold">Tap and talk</p>}
       {on && (
         <>
-          <p className="text-mic tabular-nums" role="timer">{clock(secs)}</p>
           <div className="relative h-1 w-64 rounded-full bg-line" aria-hidden>
             <div className="h-1 rounded-full bg-accent" style={{ width: `${Math.min(100, (secs / hard) * 100)}%` }} />
             <div className="absolute -top-1 h-3 w-0.5 bg-ink" style={{ left: `${(soft / hard) * 100}%` }} />
           </div>
         </>
       )}
-      <p className="max-w-sm text-center text-dim">{on ? hint : problem ? "" : null}</p>
-      {problem && <p role="alert" className="max-w-sm text-center text-meta text-accent">{problem}</p>}
+      {on && <p className="max-w-sm text-center text-dim">{hint}</p>}
+      {problem && <p role="alert" className={`max-w-sm text-center text-meta ${flood ? "font-semibold" : "text-accent"}`}>{problem}</p>}
     </div>
   );
 }

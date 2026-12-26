@@ -16,10 +16,10 @@ export function ErrorBanner({ error, wait, spent, onRetry, onClose, onOverride }
   error: ApiErrorBody | null; wait: number; spent: string;
   onRetry?: () => void; onClose: () => void; onOverride: () => void;
 }) {
-  if (wait > 0) return <div role="status" className="border-b border-line bg-surface p-3 text-center">Waiting {wait} s, Sarvam rate limit</div>;
+  if (wait > 0) return <div role="status" className="border-b border-line bg-surface p-3 text-center text-ink">Waiting {wait} s, Sarvam rate limit</div>;
   if (!error) return null;
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-center gap-3 border-b border-accent bg-surface p-3">
+    <div role="alert" className="flex flex-wrap items-center justify-center gap-3 border-b border-accent bg-surface p-3 text-ink">
       <span>{sentence(error, spent)}</span>
       {error.status === 402 ? (
         <a className="btn btn-main inline-flex items-center" href="https://dashboard.sarvam.ai" target="_blank" rel="noreferrer">Open Dashboard, then Billing</a>

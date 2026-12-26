@@ -15,11 +15,11 @@ export function VoiceSetup({ langId, status, onSample, onSkip }: {
   const lang = langId === "hi" ? "hi" : "en";
   return (
     <section className="card rise flex w-full max-w-2xl flex-col items-center gap-4 p-5">
-      <h2>Want to hear posts in your own voice?</h2>
+      <h2 className="text-center font-display text-title font-bold">Want to hear posts in your own voice?</h2>
       <p className="text-center text-dim">
         Read this aloud, about 15 seconds. Sarvam makes a cloned voice from it, used only to read your posts back to you.
       </p>
-      <p lang={lang} className="rounded-[12px] border border-line bg-bg p-4">{LINES[lang]}</p>
+      <p lang={lang} className="rounded-[12px] border border-line bg-bg p-4 text-lead">{LINES[lang]}</p>
       {status === "making" ? (
         <p role="status">Making your voice…</p>
       ) : (

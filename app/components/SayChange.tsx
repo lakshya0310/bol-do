@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { MicIcon } from "./icons";
 import { Recorder } from "./Recorder";
 
 export function SayChange({ busy, heard, disabled, canUndo, onSend, onUndo }: {
@@ -10,8 +11,8 @@ export function SayChange({ busy, heard, disabled, canUndo, onSend, onUndo }: {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn" aria-expanded={open} disabled={disabled || busy !== ""} onClick={() => setOpen(!open)}>Say a change</button>
-        {canUndo && <button className="btn" disabled={disabled || busy !== ""} onClick={onUndo}>Undo change</button>}
+        <button className="btn btn-big !border-accent text-accent" aria-expanded={open} disabled={disabled || busy !== ""} onClick={() => setOpen(!open)}><MicIcon size={18} />Say a change</button>
+        {canUndo && <button className="btn btn-big" disabled={disabled || busy !== ""} onClick={onUndo}>Undo change</button>}
         <p role="status" className="text-meta text-dim">
           {busy === "listening" ? "Listening to your change…" : busy === "changing" ? `Heard: “${heard}” Changing it now…` : heard ? `Changed: “${heard}”` : "Speak in any language. For example: make it shorter, and leave out the name."}
         </p>

@@ -30,18 +30,18 @@ export function RegretStrip({ regret, claims, removed, dismissed, onDismiss }: {
 
   return (
     <section aria-live="polite">
-      <h2 className="mb-2">Before you post</h2>
+      <h2 className="mb-3 font-display text-title font-bold">Before you post</h2>
       {(!regret || claims === null) && !shown.length ? (
         <p className="text-dim">Checking for anything you might regret…</p>
       ) : !shown.length ? (
         // The brief asks for green and amber here; they are the only colours beyond the palette.
-        <p className="card p-4 text-[#5fd38a]">Nothing to flag</p>
+        <p className="card !border-[#5fd38a] p-4 font-semibold text-[#5fd38a]">Nothing to flag</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {shown.map((r) => (
             <li key={r.id} className={`card flex items-center gap-3 p-3 ${r.faint ? "text-dim" : "!border-[#ffb547]"}`}>
               <span className="grow">
-                <span className={r.faint ? "" : "text-[#ffb547]"}>{r.text}</span>
+                <span className={r.faint ? "" : "font-semibold text-[#ffb547]"}>{r.text}</span>
                 <span className="block text-meta text-dim">{r.todo}</span>
               </span>
               <button className="btn" onClick={() => onDismiss(r.id)} aria-label={`Dismiss: ${r.text}`}>Dismiss</button>
