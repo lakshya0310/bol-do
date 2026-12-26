@@ -55,3 +55,9 @@ test("ten languages, with the Odia code mapped", () => {
   assert.equal(byId("or").tts, "od-IN");
   assert.equal(byDictCode("or-IN")?.id, "or");
 });
+
+test("scrub leaves no stub sentence behind", () => {
+  assert.equal(scrub("I fixed it. My number is 98765 43210. It works now.").text, "I fixed it. It works now.");
+  assert.equal(scrub("ठीक हो गया। मेरा number है 98765 43210। अब चलता है।").text, "ठीक हो गया। अब चलता है।");
+  assert.equal(scrub("If anyone needs help with this bug call 98765 43210 tonight.").text, "If anyone needs help with this bug call tonight.");
+});

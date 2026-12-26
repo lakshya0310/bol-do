@@ -23,6 +23,14 @@ export const toAsciiDigits = (s: string) =>
     return zero === undefined ? ch : String(code - zero);
   });
 
+/** Takes the whole sentence when little else is in it, so "My number is ..." leaves no stub. */
+function widen(text: string, from: number, to: number): [number, number] {
+  const before = text.slice(0, from).search(/(?:[^\s.!?।][^.!?।\n]*)?$/);
+  const rest = text.slice(to).match(/^[^.!?।\n]*[.!?।]*[ \t]*/)![0];
+  const left = `${text.slice(before, from)} ${rest}`.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w));
+  return left.length <= 4 ? [before, to + rest.length] : [from, to];
+}
+
 export function scrub(input: string): { text: string; found: PiiKind[] } {
   const found = new Set<PiiKind>();
   let text = input;
@@ -31,9 +39,12 @@ export function scrub(input: string): { text: string; found: PiiKind[] } {
     const spans = [...toAsciiDigits(text).matchAll(re)];
     if (!spans.length) continue;
     found.add(kind);
-    for (const m of spans.reverse()) text = text.slice(0, m.index) + text.slice(m.index + m[0].length);
+    for (const m of spans.reverse()) {
+      const [from, to] = widen(text, m.index, m.index + m[0].length);
+      text = text.slice(0, from) + text.slice(to);
+    }
   }
   if (!found.size) return { text: input, found: [] };
-  text = text.replace(/\(\s*\)/g, "").replace(/[ \t]{2,}/g, " ").replace(/[ \t]+([,.!?।])/g, "$1").trim();
+  text = text.replace(/\(\s*\)/g, "").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").replace(/[ \t]+([,.!?।])/g, "$1").trim();
   return { text, found: [...found] };
 }
