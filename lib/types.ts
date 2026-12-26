@@ -53,12 +53,15 @@ export type WriteRequest = {
   reference?: string; // text from an attached photo or document
   changes?: string[]; // spoken edits, in English, oldest first
   current?: Partial<Record<PaneId, string>>; // set when the last change edits existing text
+  alreadyCut?: boolean; // the shortening part of the last change is done
 };
 export type WriteReply = {
   voice?: string;
   english?: string;
   target?: string;
   hooks?: Record<HookId, string>;
+  /** The third version was cut with the others, but this part of the change still has to be made in it. */
+  needsEdit?: string;
   warnings: Partial<Record<PaneId, string>>;
   usage: Usage;
 };

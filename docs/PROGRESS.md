@@ -30,7 +30,7 @@ A box is ticked only when its "done when" was seen working.
 
 - [x] Sarvam Translate: twelve text-only languages
 - [x] Token Factory: fact check of the post against the note
-- [x] Saaras: "Say a change", with undo
+- [x] Saaras: "Say a change", with undo. "Make it shorter" is cut in code: Prism scores each sentence, because 105B hands the text back whole
 - [x] Document AI: photo or PDF for spelling and numbers
 - [ ] **Block C**: phone check on mobile data, repo check, language evidence check
 

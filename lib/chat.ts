@@ -41,7 +41,7 @@ export async function chatJson<T>(
   ];
   let messages = base;
   let last: T | null = null;
-  let qualityRetried = false;
+  let qualityRetries = 0;
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await sarvamJson<ChatReply>("/v2/chat/completions", {
@@ -67,8 +67,8 @@ export async function chatJson<T>(
     }
     last = parsed;
     const fix = problem(parsed);
-    if (!fix || qualityRetried) break;
-    qualityRetried = true;
+    if (!fix || qualityRetries === 2) break;
+    qualityRetries++;
     messages = [...base, { role: "assistant", content }, { role: "user", content: `${fix} Return the full JSON again.` }];
   }
   if (last === null) throw new SarvamError(502, "bad_model_output", "The writing step did not return usable text.");

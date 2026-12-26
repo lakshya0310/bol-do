@@ -29,7 +29,7 @@ Writing about your own work feels like bragging, and doing it in three languages
 |---|---|---|---|---|
 | Dictate | `POST /v2/dictate/jobs` | `dictate-v1-2026-11-05` | Clean text, corrections and extracted facts from the voice note | ₹0.50 per minute |
 | Sarvam 105B | `POST /v2/chat/completions` | `sarvam-105b` | Three versions of the post, three hooks | ₹10 in, ₹25 out per 1M tokens |
-| Sarvam Prism | `POST /v2/systemone` | `sarvam-prism` | Ranks the hooks, scores the regret check | ₹4 per 1M input tokens |
+| Sarvam Prism | `POST /v2/systemone` | `sarvam-prism` | Ranks the hooks, scores the regret check, and picks which sentences stay when you ask for a shorter post | ₹4 per 1M input tokens |
 | Saaras | `POST /speech-to-text` | `saaras:v4`, translate mode | Hears a spoken change in any language and returns it in English | ₹0.49 per minute |
 | Token Factory | `POST /v2/chat/completions` | `deepseekv4.1-flash-1214` | Checks the post against the note, so the writer does not mark its own work | ₹14 in, ₹55 out per 1M tokens |
 | Document AI | `POST /doc-ai/v1/job/parse` | | Reads an attached photo or PDF | ₹0.50 per page |

@@ -147,7 +147,7 @@ export default function Home() {
   /** `english` is only needed for text-only languages, which are translated and not written. */
   async function write(
     part: "own" | "target", platform: Platform, targetId: string, english = "",
-    edit?: { changes: string[]; current: Partial<Record<PaneId, string>> },
+    edit?: { changes: string[]; current: Partial<Record<PaneId, string>>; alreadyCut?: boolean },
   ): Promise<WriteReply> {
     const st = latest.current;
     const hooks = part === "target" && st.hooks.length && !st.targetHooks[`${targetId}:A`]
@@ -156,7 +156,7 @@ export default function Home() {
       ? api("/api/translate", post({ text: english, langId: targetId, hooks }), onWait)
       : api("/api/write", post({
           transcript: st.transcript, facts: st.facts, spoken: st.spoken, platform, part, targetId, hooks,
-          reference: st.reference?.text, changes: edit?.changes ?? st.changes, current: edit?.current,
+          reference: st.reference?.text, changes: edit?.changes ?? st.changes, current: edit?.current, alreadyCut: edit?.alreadyCut,
         }), onWait);
     const reply: WriteReply = await (await request).json();
     spend(reply.usage);
@@ -279,9 +279,17 @@ export default function Home() {
     setChanging("changing");
     const extra = Boolean(extraById(targetId));
     // One after the other: edited side by side, the versions can disagree about what was taken out.
-    const own = await write("own", platform, targetId, "", { changes, current: { voice: text("voice"), english: text("english") } });
+    const own = await write("own", platform, targetId, "", {
+      changes, current: { voice: text("voice"), english: text("english"), target: extra ? undefined : text("target") },
+    });
     const english = scrub(own.english ?? "").text;
-    const last = await write("target", platform, targetId, english, extra ? undefined : { changes, current: { target: text("target"), english } });
+    // "Make it shorter" cuts all three together. Anything else is then edited into the third version.
+    const last = own.target && !own.needsEdit
+      ? own
+      : await write("target", platform, targetId, english, extra ? undefined : {
+          changes: own.needsEdit ? [...st.changes, own.needsEdit] : changes,
+          current: { target: own.target ?? text("target"), english }, alreadyCut: Boolean(own.needsEdit),
+        });
     if (id !== run.current) return;
     dispatch({ type: "revised", platform, targetId, change, replies: [own, last], scrub });
     const voice = scrub(own.voice ?? "").text;

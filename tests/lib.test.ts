@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { newNumbers, scriptShare, splitText } from "../lib/check";
+import { asksMore, leakedOrder, newNumbers, removedNames, scriptShare, shortenTo, splitText, stillToDo, withoutShorten } from "../lib/check";
 import { realClaims } from "../lib/factcheck";
 import { byDictCode, byId, EXTRA, LANGS, spoken, targetLabel } from "../lib/languages";
 import { scrub } from "../lib/scrub";
+import { choose, cut } from "../lib/shorten";
 import { baseText, initial, reducer } from "../lib/state";
 
 test("scrub removes each kind of PII", () => {
@@ -103,4 +104,52 @@ test("a change drops the old hooks, and undo restores everything", () => {
   assert.deepEqual(s.changes, []);
   assert.equal(s.applied, "A");
   assert.equal(s.hooks.length, 1);
+});
+
+test("a request for a shorter post is recognised, a fact about something short is not", () => {
+  const yes: [string, number][] = [
+    ["Make it shorter.", 0.6],
+    ["Make it a little smaller and remove Rahul's name.", 0.75],
+    ["Cut it down to half.", 0.5],
+    ["Shorten this post", 0.6],
+    ["Please keep it short and crisp", 0.6],
+    ["Remove the name and make the post a bit shorter", 0.75],
+    ["This is too long", 0.6],
+    ["Shorter, please", 0.6],
+  ];
+  for (const [s, r] of yes) assert.equal(shortenTo(s), r, s);
+  for (const s of [
+    "Write that I cut the loading time down to half.",
+    "Remove Rahul's name",
+    "Say that the clip was too short",
+    "Add that it took too long to load",
+    "Make the second paragraph shorter",
+    "Mention that I trimmed the audio",
+  ])
+    assert.equal(shortenTo(s), null, s);
+});
+
+test("only a plain request to shorten skips the edit step", () => {
+  for (const s of ["Make it shorter.", "Please make it a little smaller", "Cut it down to half."]) assert.equal(asksMore(s), false, s);
+  for (const s of ["Make it shorter and remove Rahul's name", "Make it smaller, and add that I wrote three tests"]) assert.equal(asksMore(s), true, s);
+});
+
+test("cutting keeps whole sentences, in order, inside the budget, in every version", () => {
+  const english = "I built a small test tool. The weather was hot and very dull.\n\nThe config file had a typo. It worked after I fixed that. Drift was 0.42 m over all.";
+  // "It worked" outranks the rest, and brings along the sentence it leans on.
+  const kept = choose(english, [0.8, 0.1, 0.3, 0.9, 0.2], 0.6);
+  assert.deepEqual([...kept].sort(), [1, 3, 4]);
+  const out = cut({ voice: "एक। दो।\n\nतीन, चार। पाँच।", english, target: "" }, kept, { voice: [[1], [2], [3, 4], [5]] });
+  assert.equal(out.voice, "एक।\n\nतीन, चार।");
+  assert.equal(out.english, "I built a small test tool.\n\nThe config file had a typo. It worked after I fixed that.");
+});
+
+test("an instruction never ends up in the post", () => {
+  const change = "Make it a little smaller and remove Rahul's name, and also write that I added three tests.";
+  assert.equal(withoutShorten(change), "remove Rahul's name, and also write that I added three tests.");
+  assert.equal(leakedOrder("It works.\n\nRemove Rahul's name.", change), "remove Rahul's name");
+  assert.equal(leakedOrder("It works. I added three tests.", change), null);
+  assert.deepEqual(removedNames(change), ["Rahul"]);
+  assert.equal(stillToDo(withoutShorten(change), "My friend helped."), "write that I added three tests");
+  assert.equal(stillToDo("remove Rahul's name", "Rahul helped."), "remove Rahul's name");
 });

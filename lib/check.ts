@@ -32,6 +32,72 @@ export function tooLong(text: string, platform: Platform): boolean {
   return platform === "x" ? [...text].length > 280 : text.split(/\s+/).length > 240;
 }
 
+const SHORT = "(?:short(?:er)?|small(?:er)?|brief(?:er)?|concise|crisp(?:er)?|tight(?:er)?|less long|half)";
+const POST = "(?:it|this|that|everything|(?:the|this|my) (?:whole |entire )?(?:post|text|message|caption|content|thing|version))";
+const SHORTEN = [
+  new RegExp(`\\b(?:make|keep|get|cut|trim|reduce|bring) ${POST}\\b[^.]{0,25}\\b(?:${SHORT}|down|length)\\b`, "i"),
+  new RegExp(`\\b(?:shorten|condense|trim|summari[sz]e|tighten) ${POST}\\b`, "i"),
+  new RegExp(`\\b${POST}(?: is|'s| should be| needs to be| has to be)[^.]{0,15}\\b(?:shorter|smaller|too long|too big)\\b`, "i"),
+  /^\W*(?:a )?(?:little |bit |much |even )*(?:shorter|smaller)\b/i,
+];
+
+/**
+ * How much of the post to keep when a spoken change asks for a shorter one, or null when it does not.
+ * "I cut the loading time down to half" is a fact to add, so the request has to be about the post itself.
+ */
+export function shortenTo(change: string): number | null {
+  const hit = SHORTEN.map((re) => change.match(re)?.[0]).find(Boolean);
+  // A request about one line or paragraph is left to the model.
+  if (!hit || /\b(?:paragraph|line|sentence|ending|opening|beginning|intro|hook)\b/i.test(change)) return null;
+  if (/\bhalf\b/i.test(change)) return 0.5;
+  return /\b(?:little|bit|slightly|somewhat)\b/i.test(hit) ? 0.75 : 0.6;
+}
+
+export const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
+/** Sentences with the paragraph each came from. "0.42 m" and "v2.5" stay whole. */
+export const splitSentences = (s: string) =>
+  s.split(/\n+/).filter((p) => p.trim()).flatMap((p, paragraph) =>
+    p.split(/(?<=[.!?।])\s+/).filter((x) => x.trim()).map((text) => ({ text: text.trim(), paragraph })),
+  );
+
+/** The change without its "make it shorter" part, once that part has been done. */
+export const withoutShorten = (change: string) =>
+  SHORTEN.reduce((s, re) => s.replace(re, ""), change)
+    .replace(/^[\s,.;]*(?:(?:and|also|then)\b[\s,]*)*/i, "")
+    .trim();
+
+const ORDER = /^(?:please )?(?:also )?(?:make|remove|delete|take|leave|cut|drop|add|write|mention|say|shorten|change|replace|keep|put)\b/i;
+/** Finds a spoken instruction copied into the post, such as "remove Rahul's name" as a sentence of its own. */
+export function leakedOrder(post: string, change: string): string | null {
+  const text = post.toLowerCase();
+  const clauses = change.split(/[.,;!?]|\band\b/i).map((c) => c.trim());
+  return clauses.find((c) => ORDER.test(c) && c.split(/\s+/).length >= 3 && text.includes(c.toLowerCase())) ?? null;
+}
+
+const clausesOf = (change: string) =>
+  change.split(/[.,;!?]+\s*|\s*\b(?:and|also|then)\b\s*/i).map((c) => c.trim()).filter(Boolean);
+/** Names a clause asks to take out: "remove Rahul's name" gives ["Rahul"]. */
+const namesIn = (clause: string) => {
+  const m = clause.match(/\b(?:remove|delete|drop|omit|take out|leave out|cut out|without|don't mention|do not mention)\b(.*)/i);
+  return m ? (m[1].match(/\b\p{Lu}\p{L}+/gu) ?? []) : [];
+};
+export const removedNames = (change: string) => clausesOf(change).flatMap(namesIn);
+
+/** Drops "remove Rahul's name" when Rahul is already gone. Otherwise the model reports it as news in the post. */
+export const stillToDo = (change: string, current: string) =>
+  clausesOf(change)
+    .filter((c) => {
+      const names = namesIn(c);
+      return !names.length || names.some((n) => current.toLowerCase().includes(n.toLowerCase()));
+    })
+    .join(". ");
+
+/** True when a request for a shorter post asks for something else too, such as leaving out a name. */
+export const asksMore = (change: string) =>
+  SHORTEN.reduce((s, re) => s.replace(re, " "), change)
+    .replace(/\b(?:please|and|also|then|just|a|little|bit|to|by|down|half|it|this|post|short|shorter|small|smaller|crisp|ok|okay|yes)\b/gi, " ")
+    .match(/\p{L}{2,}/gu) !== null;
+
 /** Splits on sentence ends, then words, so every part fits an API's character limit. */
 export function splitText(text: string, max: number): string[] {
   const parts: string[] = [];
