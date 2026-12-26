@@ -5,7 +5,7 @@ A box is ticked only when its "done when" was seen working.
 
 ## Day 1, 26 Dec: it hears you
 
-- [ ] **Block A**: scaffold, Sarvam client, clip call and public repo are done. Vercel deploy and the live URL in the README are not.
+- [x] **Block A**: scaffold, Sarvam client, clip call, public repo, live at https://bol-do-one.vercel.app/ (full journey checked there on desktop and mobile sizes)
 - [ ] **Block B**: recorder, job route, polling and transcript card work with an 18-second synthetic note in Chrome. Still to try: a real 90-second recording with a real microphone, and Safari.
 - [x] **Block C**: vocabulary, context, output rules, corrections, language chip, usage meter
 

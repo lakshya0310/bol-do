@@ -2,7 +2,7 @@
 
 Talk for 90 seconds about something you did. Get a post you can publish, in your own voice.
 
-**Live:** _coming today_ · **Demo video:** _coming 28 December_
+**Live:** [bol-do-one.vercel.app](https://bol-do-one.vercel.app/) · **Demo video:** _coming 28 December_
 
 Writing about your own work feels like bragging, and doing it in three languages is a second job. Bol Do takes one voice note and returns your post in the language you spoke, in English, and in any of ten Indian languages. It ranks three opening lines, flags what you might regret, and reads the post back in your cloned voice. Every step runs on Sarvam.
 
