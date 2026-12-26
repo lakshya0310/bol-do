@@ -4,6 +4,7 @@ import { asksMore, leakedOrder, newNumbers, removedNames, scriptShare, shortenTo
 import { realClaims } from "../lib/factcheck";
 import { byDictCode, byId, EXTRA, LANGS, spoken, targetLabel } from "../lib/languages";
 import { scrub } from "../lib/scrub";
+import { composeUrl, needsShareSheet } from "../lib/share";
 import { choose, cut } from "../lib/shorten";
 import { baseText, initial, reducer } from "../lib/state";
 
@@ -152,4 +153,13 @@ test("an instruction never ends up in the post", () => {
   assert.deepEqual(removedNames(change), ["Rahul"]);
   assert.equal(stillToDo(withoutShorten(change), "My friend helped."), "write that I added three tests");
   assert.equal(stillToDo("remove Rahul's name", "Rahul helped."), "remove Rahul's name");
+});
+
+test("share links carry the whole post, and only LinkedIn on a phone uses the share sheet", () => {
+  const text = "पहली line\n\n50% faster & done #dev";
+  for (const p of ["linkedin", "x"] as const) assert.equal(new URL(composeUrl(p, text)).searchParams.get("text"), text);
+  assert.equal(needsShareSheet("linkedin", true, true), true);
+  assert.equal(needsShareSheet("linkedin", false, true), false);
+  assert.equal(needsShareSheet("linkedin", true, false), false);
+  assert.equal(needsShareSheet("x", true, true), false);
 });

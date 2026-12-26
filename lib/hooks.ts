@@ -1,3 +1,4 @@
+import { platformName } from "./share";
 import { chatJson, hasStrings, objectOf } from "./chat";
 import { mixesScripts, scriptShare } from "./check";
 import { byDictCode, byId, extraById } from "./languages";
@@ -7,7 +8,6 @@ import { translateHooks } from "./translate";
 import { HOOK_IDS, type Hook, type HookId, type Platform, type RegretId, type RegretReply, type Usage } from "./types";
 
 type Prism<A> = { answers: A; usage: { input_tokens: number } };
-const platformName = (p: Platform) => (p === "x" ? "X" : "LinkedIn");
 
 export async function makeHooks(req: {
   post: string;

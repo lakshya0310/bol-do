@@ -7,6 +7,7 @@ import { sha256 } from "@/lib/hash";
 import { byDictCode, byId, DEFAULT_TARGET, ENGLISH, extraById, LANGS, targetLabel } from "@/lib/languages";
 import { shrink } from "@/lib/photo";
 import { scrub } from "@/lib/scrub";
+import { composeUrl, needsShareSheet, platformName } from "@/lib/share";
 import { baseText, initial, paneKey, reducer, type Regret } from "@/lib/state";
 import type { Claim, DocReply, Hook, HookId, JobReply, PaneId, Platform, Usage, WriteReply } from "@/lib/types";
 import { ErrorBanner } from "./components/ErrorBanner";
@@ -470,12 +471,28 @@ export default function Home() {
     );
   };
 
-  async function share() {
+  async function share(platform: Platform) {
+    // Each site gets the version written for it, and it is shown before it can be posted.
+    if (platform !== s.platform) {
+      stop();
+      setNote(`This is the ${platformName(platform)} version. Read it, then tap Post on ${platformName(platform)}.`);
+      await writeAll(platform);
+      return;
+    }
     const text = paneOf("voice")?.text ?? "";
-    // Open first: browsers block a new tab that comes after a wait.
-    window.open(`https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(text)}`, "_blank", "noopener");
-    await navigator.clipboard.writeText(text).catch(() => {});
-    setNote("Copied too, in case LinkedIn opens an empty box.");
+    // No waiting before the share or the new tab: browsers only allow them straight after a tap.
+    const copied = navigator.clipboard?.writeText(text).then(() => true, () => false);
+    if (needsShareSheet(platform, matchMedia("(pointer: coarse)").matches, Boolean(navigator.share))) {
+      setNote("Pick LinkedIn in the list. The post is copied too, in case the box opens empty.");
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return setNote(""); // closed without choosing
+      }
+    }
+    window.open(composeUrl(platform, text), "_blank", "noopener");
+    setNote((await copied) ? `Copied too, in case ${platformName(platform)} opens an empty box.` : "");
   }
 
   return (
@@ -545,9 +562,9 @@ export default function Home() {
                   <button
                     key={p} aria-pressed={s.platform === p} disabled={broke || changing !== "" || s.stage === "writing"}
                     className={`btn ${s.platform === p ? "!border-accent text-accent" : ""}`}
-                    onClick={() => { if (p !== s.platform) { stop(); void writeAll(p); } }}
+                    onClick={() => { if (p !== s.platform) { stop(); setNote(""); void writeAll(p); } }}
                   >
-                    {p === "x" ? "X" : "LinkedIn"}
+                    {platformName(p)}
                   </button>
                 ))}
               </div>
@@ -586,7 +603,15 @@ export default function Home() {
                   onDismiss={(id) => dispatch({ type: "set", patch: { dismissed: [...s.dismissed, id] } })}
                 />
                 <div className="flex flex-wrap items-center gap-3">
-                  <button className="btn btn-main" disabled={!paneOf("voice")} onClick={() => void share()}>Post on LinkedIn</button>
+                  {(["linkedin", "x"] as Platform[]).map((p) => (
+                    <button
+                      key={p} className={`btn ${p === s.platform ? "btn-main" : ""}`}
+                      disabled={!paneOf("voice") || (p !== s.platform && (broke || changing !== ""))}
+                      onClick={() => void share(p)}
+                    >
+                      Post on {platformName(p)}
+                    </button>
+                  ))}
                   <button
                     className="btn"
                     onClick={() => {
