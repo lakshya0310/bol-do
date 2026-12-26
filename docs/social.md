@@ -17,19 +17,15 @@ Day 1 of [TAG]. Building Bol Do: talk for 90 seconds about something you did, ge
 
 Today is just: does it hear me correctly.
 ```
-2. (12:30)
+2 and 3, merged. (12:30 to 16:00. One of the five slots went to a post that was deleted.)
 ```
-First Sarvam call is live. Dictate turned a 5 second test clip into clean text with punctuation and no "um".
+First Sarvam call is live. A 5 second clip came back as clean text, punctuation and all.
 
-Repo is public, deploy is up. That's the "started" stage done before lunch.
-[TAG] #BolDo
-```
-3. (16:00)
-```
-90 seconds of me rambling about the job route I was debugging. Dictate returned it as four sentences I would actually send.
+Then a minute-long Hindi test note. Dictate dropped the "umm" and spelled my project name right.
 
-The filler removal is the part I did not expect to care about.
-[TAG] #BolDo
+Try it: https://bol-do-one.vercel.app/
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon #BolDo
 ```
 4. (20:00)
 ```
