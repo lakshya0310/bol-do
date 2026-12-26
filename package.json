@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "languages:smoke": "tsx --env-file=.env.local scripts/languages-smoke.ts"
   },
   "dependencies": {
     "next": "15.5.31",
