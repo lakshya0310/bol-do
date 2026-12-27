@@ -10,8 +10,8 @@ const COPY: Record<RegretId, [string, string]> = {
 };
 const article = (k: PiiKind) => (/^[aeiou]/i.test(k) ? "an" : "a");
 
-export function RegretStrip({ regret, claims, removed, dismissed, onDismiss }: {
-  regret: Regret | null; claims: Claim[] | "failed" | null; removed: PiiKind[]; dismissed: string[]; onDismiss: (id: string) => void;
+export function RegretStrip({ regret, claims, unsourced, removed, dismissed, onDismiss }: {
+  regret: Regret | null; claims: Claim[] | "failed" | null; unsourced: string[]; removed: PiiKind[]; dismissed: string[]; onDismiss: (id: string) => void;
 }) {
   const rows: { id: string; text: string; todo: string; faint?: boolean }[] = [];
   if (regret) {
@@ -24,6 +24,9 @@ export function RegretStrip({ regret, claims, removed, dismissed, onDismiss }: {
   if (Array.isArray(claims))
     for (const c of claims)
       rows.push({ id: `claim:${c.quote}`, text: `Not in your note: “${c.quote}”`, todo: `${c.why} Cut it, or keep it if it is true.` });
+  // The fact check reads the English version, so a line added only to the speaker's own version is caught here.
+  if (Array.isArray(claims) && !claims.length)
+    for (const line of unsourced) rows.push({ id: `line:${line}`, text: `Not in your note: “${line}”`, todo: "Cut it, or keep it if it is true." });
   for (const k of removed)
     rows.push({ id: `cut:${k}`, text: `Contains ${article(k)} ${k}, removed`, todo: "Type it back in if you want it public." });
   const shown = rows.filter((r) => !dismissed.includes(r.id));

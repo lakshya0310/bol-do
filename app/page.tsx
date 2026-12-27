@@ -819,7 +819,7 @@ export default function Home() {
               <>
                 <SourceCard sources={s.sources} checking={tracing} />
                 <RegretStrip
-                  regret={s.regret} claims={s.claims} removed={removed} dismissed={s.dismissed}
+                  regret={s.regret} claims={s.claims} unsourced={tracing ? [] : (s.sources?.lines.filter((l) => !l.from.length).map((l) => l.text) ?? [])} removed={removed} dismissed={s.dismissed}
                   onDismiss={(id) => dispatch({ type: "set", patch: { dismissed: [...s.dismissed, id] } })}
                 />
                 <div className="flex flex-wrap items-center gap-3">
