@@ -3,6 +3,7 @@ import type { Usage } from "./types";
 // Pay-as-you-go rupees, excluding GST, from docs.sarvam.ai/api/pricing (26 Dec 2026).
 const RATE: Record<keyof Usage, number> = {
   dictateSeconds: 0.5 / 60,
+  agentMinutes: 3.5, // Voice Agents bill whole minutes
   chatIn: 10 / 1e6,
   chatCached: 0.25 / 1e6,
   chatOut: 25 / 1e6,

@@ -17,8 +17,9 @@ Talking is easy. So Bol Do starts from your voice and holds the AI to it:
 - **Your words, with proof.** Tap "Show where I said it" and each line of the post appears beside the sentence of your note it came from. Lines with no source are marked. The model answers with sentence numbers only, and code looks the words up, so it cannot make up a quote.
 - **Your language first.** You get the post in the language you spoke, in English, and in any of ten Indian languages. It can read each one back to you, in your own cloned voice if you want.
 - **Your resolution, kept.** Pick how many times a week you want to post. Bol Do counts the posts you send and the weeks in a row you made it.
+- **Stuck? Get interviewed.** A Sarvam voice agent asks up to four short questions in your language. Only your answers become the note, never its questions.
 
-Nine Sarvam products do the work, and every AI call goes through Sarvam.
+Ten Sarvam products do the work, and every AI call goes through Sarvam.
 
 ![The draft screen: three versions, ranked hooks, and each line beside the sentence it came from](docs/screenshots/3-draft.png)
 
@@ -48,6 +49,7 @@ Nine Sarvam products do the work, and every AI call goes through Sarvam.
 | Sarvam Prism | `POST /v2/systemone` | `sarvam-prism` | Ranks the hooks, scores the regret check, and picks which sentences stay when you ask for a shorter post | ₹4 per 1M input tokens |
 | Saaras | `POST /speech-to-text` | `saaras:v4`, translate mode | Hears a spoken change in any language and returns it in English | ₹0.49 per minute |
 | Token Factory | `POST /v2/chat/completions` | `deepseekv4.1-flash-1214` | Finds the sentence of your note behind each line of the post, and checks every version and hook against the note before you see it, so the writer does not mark its own work. Unsupported lines are rewritten or cut | ₹14 in, ₹55 out per 1M tokens |
+| Voice Agents | `GET /api/app-runtime/…/url` on `apps.sarvam.ai`, then a WebSocket | your agent | Interviews you when you do not know what to say. The server asks for a one-time call link, so the key stays off the browser | ₹3.50 per minute |
 | Document AI | `POST /doc-ai/v1/job/parse` | | Reads an attached photo or PDF | ₹0.50 per page |
 | Sarvam Translate | `POST /translate` | `sarvam-translate:v1` | Twelve more languages, text only | ₹2 per 1,000 characters |
 | Voice cloning | `POST /voices/create`, `/voices/clone` | | Reads posts back in your voice | ₹2 per 1,000 characters |
@@ -91,7 +93,7 @@ You need Node 20.9 or later and a [Sarvam API key](https://indus.sarvam.ai/key-m
 git clone https://github.com/lakshya0310/bol-do.git
 cd bol-do
 npm install
-cp .env.example .env.local   # then paste your key after SARVAM_API_KEY=
+cp .env.example .env.local   # then paste your key after SARVAM_API_KEY= (the other key is optional and turns on the interview)
 npm run dev
 ```
 

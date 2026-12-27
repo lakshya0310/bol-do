@@ -5,6 +5,7 @@ import { realClaims } from "../lib/factcheck";
 import { isComplete, keep, parseSaved, snapshot, titleOf, type Saved } from "../lib/history";
 import { addPosted, parseGoal, progress, weekStart } from "../lib/goal";
 import { noteLines, postLines } from "../lib/sources";
+import { addLine, answers, chunker, fromBase64, languageOf, toBase64, toPcm } from "../lib/interview";
 import { swapUntrue } from "../lib/hooks";
 import { byDictCode, byId, EXTRA, LANGS, spoken, targetLabel } from "../lib/languages";
 import { scrub } from "../lib/scrub";
@@ -297,4 +298,35 @@ test("a hook the speaker never said is swapped for a true one, never for a repea
   assert.equal(swapUntrue(three, ["B"], []).B.english, "It took weeks.");
   const both = swapUntrue(three, ["B", "C"], spare);
   assert.equal([both.A, both.B, both.C].filter((x) => x.english === "It added things I never said.").length, 1);
+});
+
+test("only the speaker's answers become the note, never the questions", () => {
+  assert.equal(answers([{ role: "bot", text: "What broke?" }, { role: "user", text: " The login. " }, { role: "user", text: "" }, { role: "user", text: "I fixed it." }]), "The login.\nI fixed it.");
+});
+
+test("an answer sent twice is kept once, and different answers are all kept", () => {
+  const u = (text: string) => ({ role: "user" as const, text });
+  const all = (...t: string[]) => answers(t.map(u).reduce(addLine, [] as ReturnType<typeof u>[]));
+  assert.equal(all("I fixed the login bug", "I fixed the login bug after two days"), "I fixed the login bug after two days");
+  assert.equal(all("I fixed the login bug after two days", "fixed the login bug"), "I fixed the login bug after two days");
+  assert.equal(all("I fixed the login bug", "It took two days", "I fixed the login bug. It took two days. Then I slept."), "I fixed the login bug. It took two days. Then I slept.");
+  assert.equal(all("I fixed the login bug", "It took two days", "yes"), "I fixed the login bug\nIt took two days\nyes");
+});
+
+test("the interview's language comes from its script", () => {
+  assert.equal(languageOf("मैंने login ठीक किया", "auto").id, "hi");
+  assert.equal(languageOf("मी login दुरुस्त केलं", "mr").id, "mr");
+  assert.equal(languageOf("நான் சரி செய்தேன்", "hi").id, "ta");
+  assert.equal(languageOf("I fixed the login", "hi").id, "en");
+});
+
+test("microphone audio reaches 16 kHz whole, whatever rate it came in", () => {
+  for (const rate of [16000, 44100, 48000]) {
+    let n = 0;
+    const feed = chunker(rate, (pcm) => { assert.equal(pcm.length, 480); n += pcm.length; });
+    for (let i = 0; i < rate; i += 128) feed(new Float32Array(Math.min(128, rate - i)).fill(0.5));
+    assert.ok(Math.abs(n - 16000) <= 480, `${rate}: ${n}`);
+  }
+  const back = fromBase64(toBase64(toPcm(Float32Array.from([0, 0.5, -0.5, 1]))));
+  assert.ok([0, 0.5, -0.5, 1].every((v, i) => Math.abs(back[i] - v) < 0.001));
 });

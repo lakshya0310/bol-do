@@ -6,6 +6,7 @@ export const HOOK_IDS: HookId[] = ["A", "B", "C"];
 /** What one response consumed. Every route returns this so the footer can add it up. */
 export type Usage = {
   dictateSeconds?: number;
+  agentMinutes?: number;
   chatIn?: number;
   chatCached?: number;
   chatOut?: number;

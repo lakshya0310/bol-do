@@ -7,6 +7,7 @@ import { addUsage, fmt, rupees, STOP_TTS_AT, WARN_AT } from "@/lib/cost";
 import { addPosted, parseGoal, progress, type Goal } from "@/lib/goal";
 import { sha256 } from "@/lib/hash";
 import { isComplete, keep, parseSaved, snapshot, type Saved } from "@/lib/history";
+import { languageOf } from "@/lib/interview";
 import { byDictCode, byId, DEFAULT_TARGET, ENGLISH, extraById, LANGS, targetLabel } from "@/lib/languages";
 import { shrink } from "@/lib/photo";
 import { scrub } from "@/lib/scrub";
@@ -22,6 +23,7 @@ import { Recorder } from "./components/Recorder";
 import { RecentPosts } from "./components/RecentPosts";
 import { RegretStrip } from "./components/RegretStrip";
 import { Resolution } from "./components/Resolution";
+import { Interview, InterviewButton } from "./components/Interview";
 import { Samples } from "./components/Samples";
 import { SayChange } from "./components/SayChange";
 import { PlatformIcon, Working } from "./components/icons";
@@ -56,6 +58,7 @@ export default function Home() {
   const [file, setFile] = useState<{ name: string; status: "reading" | "done" | "failed"; problem?: string } | null>(null);
   const [changing, setChanging] = useState<"" | "listening" | "changing">("");
   const [heard, setHeard] = useState("");
+  const [interview, setInterview] = useState<"off" | "ready" | "on">("off"); // off until the server says it can place calls
 
   // The recording lives in a ref: a re-render must never cost the user their take.
   const take = useRef<Blob | null>(null);
@@ -84,6 +87,7 @@ export default function Home() {
     setCheap(flag("cheap") === "1");
     setRecent(parseSaved(store.get("recent")));
     setGoal(parseGoal(store.get("goal")));
+    fetch("/api/interview").then((r) => r.json()).then((r) => r.ready && setInterview("ready"), () => {});
     player.current = new Audio();
     const a = player.current;
     a.onended = () => dispatch({ type: "speaking", pane: null });
@@ -194,6 +198,21 @@ export default function Home() {
     } catch (e) {
       if (id === run.current) fail(e, () => void useSample(sample), "idle");
     }
+  }
+
+  /** The answers from a live interview arrive as text, so they go straight to the same check as a note. */
+  function useAnswers(text: string) {
+    run.current++;
+    take.current = null;
+    setInterview("ready");
+    setStarted(true);
+    setSampleUrl("");
+    dispatch({ type: "set", patch: { sample: false } });
+    const lang = languageOf(text, spokenChoice);
+    dispatch({
+      type: "transcribed", text, spoken: lang.dict, corrections: [], facts: null, degraded: false,
+      targetId: store.get("target") ?? (lang.id !== "en" ? lang.id : DEFAULT_TARGET),
+    });
   }
 
   async function upload(blob: Blob, sample = false) {
@@ -695,7 +714,10 @@ export default function Home() {
       {!opening && <p className="mx-auto w-full max-w-7xl px-4 pt-4 font-display text-title font-extrabold text-accent md:px-8" lang="hi">बोल दो</p>}
 
       <main className={`mx-auto flex w-full max-w-7xl grow flex-col items-center gap-6 p-4 md:p-8 ${drafting ? "" : "justify-center"}`}>
-        {(s.stage === "idle" || s.stage === "recording") && (
+        {interview === "on" && (
+          <Interview onDone={useAnswers} onCancel={() => { setInterview("ready"); setStarted(false); }} onSpent={(agentMinutes) => spend({ agentMinutes })} />
+        )}
+        {interview !== "on" && (s.stage === "idle" || s.stage === "recording") && (
           <div className={opening ? "grid w-full items-center gap-8 lg:grid-cols-[3fr_2fr]" : "contents"}>
             {opening && (
               <div className="text-center lg:text-left">
@@ -714,6 +736,9 @@ export default function Home() {
             />
             {opening && (
               <div className="lg:col-span-2">
+                {interview === "ready" && (
+                  <div className="mb-6 flex justify-center"><InterviewButton disabled={broke} onClick={() => { setStarted(true); dispatch({ type: "error", error: null }); setInterview("on"); }} /></div>
+                )}
                 <div className="mb-6"><Samples disabled={broke} onPick={(id) => void useSample(id)} /></div>
                 <SpeakChips value={spokenChoice} onChange={(id) => { setSpokenChoice(id); store.set("spoken", id); }} />
               </div>

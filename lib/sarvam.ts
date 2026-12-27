@@ -1,4 +1,4 @@
-// The only file that talks to Sarvam. Server-side only.
+// Every api.sarvam.ai call goes through here. Server-side only. Voice Agents live on another host: see agent.ts.
 const BASE = "https://api.sarvam.ai";
 
 // A longer Retry-After goes back to the browser, which shows a countdown,
