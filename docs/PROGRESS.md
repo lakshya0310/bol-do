@@ -19,15 +19,12 @@ A box is ticked only when its "done when" was seen working.
 
 - [ ] **Block A**: voice create, clone, cache and persona fallback work with a synthetic sample. Still to do: the developer's own voice.
 - [ ] **Block B**: error banners, waits that name the step, mobile layout, share and dev flags work. Still to do: a stranger uses it without help.
-- [x] Post on LinkedIn and X, with the right length for each. On phones LinkedIn goes through the share sheet (not yet seen on a real phone)
-- [x] Louder look, asked for on 26 Dec: orange opening screen, language buttons in ten scripts, wide waveform, big hook scores
-- [x] Nothing you did not say: a second model checks every version, and the third one is written from the finished English. Short test notes went from 9 flagged versions in 18 runs to 0 in 17
 - [ ] **Block C**: `docs/languages/` and README v1 are done. Still to do: demo take 1 and its fix list.
 
 ## Day 4, 29 Dec: it ships
 
 - [ ] **Block A**: fixes from take 1, final takes, final README, submit by 13:00
-- [ ] **Block B**: translate for twelve more languages is done early. Left: regenerate hooks, X thread splitter, last ten sessions, share card, feedback form
+- [ ] **Block B**: translate for twelve more languages is done early. Hook refresh and the X thread splitter are done on 27 Dec, feedback form sent. Left: last ten sessions, share card
 
 ## Added on 26 Dec, beyond the brief
 

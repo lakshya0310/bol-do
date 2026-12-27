@@ -1,22 +1,27 @@
 import { chatJson, hasStrings, objectOf } from "./chat";
-import { mixesScripts, scriptShare } from "./check";
+import { freshLines, mixesScripts, scriptShare } from "./check";
 import { addUsage } from "./cost";
 import { checkFacts } from "./factcheck";
 import { byDictCode, byId, ENGLISH, extraById } from "./languages";
 import { HOOK_QUESTION, HOOKS, REGRET_QUESTIONS } from "./prompts";
-import { sarvamJson } from "./sarvam";
+import { SarvamError, sarvamJson } from "./sarvam";
 import { platformName } from "./share";
 import { translateHooks } from "./translate";
 import { HOOK_IDS, type Hook, type HookId, type Platform, type RegretId, type RegretReply, type Usage } from "./types";
 
+const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
 type Prism<A> = { answers: A; usage: { input_tokens: number } };
 
-export async function makeHooks(req: {
+type HookRequest = {
   post: string;
   platform: Platform;
   spoken: string | null;
   targetId: string;
-}): Promise<{ hooks: Hook[]; usage: Usage }> {
+  avoid?: string[]; // hooks already shown, in the speaker's language, when the speaker asks for new ones
+};
+
+export async function makeHooks(req: HookRequest, lastTry = false): Promise<{ hooks: Hook[]; usage: Usage }> {
   // 105B writes the ten languages. For a text-only one, the English hooks go through Translate.
   const extra = extraById(req.targetId);
   const target = byId(req.targetId);
@@ -26,6 +31,14 @@ export async function makeHooks(req: {
     !!v && typeof v === "object" && HOOK_IDS.every((k) => hasStrings((v as Out)[k], keys));
 
   const own = byDictCode(req.spoken);
+  // The old hooks are not shown to the model: it copies whatever it is told to avoid.
+  const fresh = req.avoid?.length ? freshLines(req.post, req.avoid) : [];
+  const wrongScript = (v: Out) =>
+    HOOK_IDS.find(
+      (k) =>
+        (own && (mixesScripts(v[k].voice, own) || (own.id !== "en" && scriptShare(v[k].voice, own) < 0.3))) ||
+        (!extra && (mixesScripts(v[k].target, target) || scriptShare(v[k].target, target) < 0.4)),
+    );
   let checking: Usage = {};
   const { value, usage } = await chatJson(
     HOOKS,
@@ -38,17 +51,18 @@ Platform: ${platformName(req.platform)}
 "voice" is the language of the post${own ? `, ${own.label}` : ""}: that language in its own script, English words in Latin letters.
 "english" is English.${extra ? ' Leave out "target".' : ` "target" is ${target.label} in ${target.script} script.`}
 
+${fresh.length ? `\nBuild each hook on its own line of the post, in fresh words. "voice" stays in ${own?.label ?? "the language of the post"} for all three:\n${fresh.map((l, i) => `${HOOK_IDS[i]}: ${l}`).join("\n")}\n` : ""}
 Write the three hooks now.`,
     objectOf(HOOK_IDS, objectOf(keys)),
     valid,
     async (v) => {
-      const bad = HOOK_IDS.find(
-        (k) => (own && mixesScripts(v[k].voice, own)) || (!extra && (mixesScripts(v[k].target, target) || scriptShare(v[k].target, target) < 0.4)),
-      );
+      const bad = wrongScript(v);
       if (bad) return `Hook ${bad} uses the wrong script. "voice" is ${own?.script ?? "the note's script"}, "target" is ${target.script}. Never mix the two.`;
       const foreign = HOOK_IDS.find((k) => scriptShare(v[k].english, ENGLISH) < 0.5);
       if (foreign) return `Hook ${foreign}: "english" must be in English.`;
-      const plain = HOOK_IDS.map((k) => v[k].english.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim());
+      const plain = HOOK_IDS.map((k) => bare(v[k].english));
+      const again = HOOK_IDS.find((k) => req.avoid?.some((h) => bare(h) === bare(v[k].voice)));
+      if (again) return `Hook ${again} has been used before. Say this line in other words: "${fresh[HOOK_IDS.indexOf(again)] ?? req.post.slice(0, 200)}"`;
       const twin = HOOK_IDS.find((_, i) => plain.indexOf(plain[i]) !== i);
       if (twin) return `Hook ${twin} repeats another hook. Open it on a different fact from the post.`;
       // A hook sits on top of the post, so it has to be as true as the post.
@@ -57,6 +71,13 @@ Write the three hooks now.`,
       return claims.length ? `The post does not say this: ${claims.map((c) => `"${c.quote}"`).join(", ")}. Rewrite those hooks with only what the post says.` : null;
     },
   );
+
+  // A hook goes straight onto the post, so one in the wrong language is never shown.
+  if (wrongScript(value)) {
+    if (lastTry) throw new SarvamError(502, "bad_model_output", "The hooks came back in the wrong language.");
+    const again = await makeHooks(req, true);
+    return { ...again, usage: addUsage(addUsage(usage, checking), again.usage) };
+  }
 
   const lines = Object.fromEntries(HOOK_IDS.map((k) => [k, value[k].voice])) as Record<HookId, string>;
   const translated = extra

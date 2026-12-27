@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asksMore, cutClaims, cutShort, leakedOrder, newNumbers, removedNames, saidSoFar, scriptShare, shortenTo, splitText, stillToDo, withoutShorten } from "../lib/check";
+import { asksMore, cutClaims, cutShort, freshLines, leakedOrder, newNumbers, removedNames, saidSoFar, scriptShare, shortenTo, splitSentences, splitText, stillToDo, withoutShorten, xLength } from "../lib/check";
 import { realClaims } from "../lib/factcheck";
 import { byDictCode, byId, EXTRA, LANGS, spoken, targetLabel } from "../lib/languages";
 import { scrub } from "../lib/scrub";
 import { composeUrl, needsShareSheet } from "../lib/share";
 import { choose, cut, fit } from "../lib/shorten";
+import { splitThread } from "../lib/thread";
 import { baseText, initial, reducer } from "../lib/state";
 
 test("scrub removes each kind of PII", () => {
@@ -186,4 +187,47 @@ test("a post for X is cut to whole sentences until every version fits", () => {
 test("a fact in a spoken edit counts as said", () => {
   assert.equal(saidSoFar({ transcript: "note" }), "note");
   assert.match(saidSoFar({ transcript: "note", changes: ["Write that I added three tests."] }), /true and was said by the speaker:\n- Write that I added three tests\./);
+});
+
+test("a thread keeps every sentence whole, in order, numbered and within X's limit", () => {
+  const long = Array.from({ length: 6 }, (_, p) => Array.from({ length: 3 }, (_, i) => `पहले मैंने step ${p}${i} किया और उससे बहुत कुछ समझ आया।`).join(" ")).join("\n\n");
+  const parts = splitThread(long);
+  assert.ok(parts.length > 2 && parts.every((p, i) => xLength(p) <= 280 && p.endsWith(`\n\n${i + 1}/${parts.length}`)));
+  const body = parts.map((p) => p.replace(/\n\n\d+\/\d+$/, "")).join("\n\n");
+  assert.deepEqual(splitSentences(body).map((s) => s.text), splitSentences(long).map((s) => s.text));
+  const sizes = parts.map(xLength);
+  assert.ok(Math.min(...sizes) > Math.max(...sizes) / 3, String(sizes));
+  assert.deepEqual(splitThread("Short one."), ["Short one."]);
+  assert.ok(splitThread("ᱥᱟᱱᱛᱟᱲᱤ ".repeat(120)).every((p) => xLength(p) <= 280));
+});
+
+test("length is counted the way X counts it", () => {
+  assert.equal(xLength("नमस्ते"), 6);
+  assert.equal(xLength("hi 👍🏽"), 5);
+  assert.equal(xLength("ᱥᱟ"), 4);
+  assert.equal(xLength("see https://bol-do-one.vercel.app/a/very/long/path"), 27);
+});
+
+test("new hooks take the old one off the post and drop versions written with it", () => {
+  const hook = (id: "A" | "B" | "C", n: string) => ({ id, voice: `${n}${id} v`, english: `${n}${id} e`, target: `${n}${id} t`, p: 0.3 });
+  const set = (n: string) => (["A", "B", "C"] as const).map((id) => hook(id, n));
+  const pane = (text: string) => ({ text, removed: [] });
+  let s = { ...initial, targetId: "ta", panes: { "linkedin:voice": pane("body"), "linkedin:target:ta": pane("udal"), "linkedin:target:bn": pane("old") } };
+  s = reducer({ ...s, hooks: [] }, { type: "hooks", hooks: set("1"), targetId: "ta" }) as typeof s;
+  assert.ok(s.panes["linkedin:target:bn"]);
+  s = reducer(s, { type: "hook", id: "B" }) as typeof s;
+  assert.equal(s.panes["linkedin:voice"].text, "1B v\n\nbody");
+  s = reducer(s, { type: "hooks", hooks: set("2"), targetId: "ta" }) as typeof s;
+  assert.equal(s.panes["linkedin:voice"].text, "body");
+  assert.equal(s.panes["linkedin:target:ta"].text, "udal");
+  assert.equal(s.panes["linkedin:target:bn"], undefined);
+  assert.equal(s.applied, null);
+});
+
+test("new hooks are pointed at the lines earlier hooks did not use", () => {
+  const post = "The app took nine seconds to open. I spent three nights on the bug. It was loading a whole month of menus.\n\nForty students use it now. Rahul spotted it in ten seconds.";
+  const lines = freshLines(post, ["The app took nine seconds just to open.", "Three nights I spent on one bug."]);
+  assert.equal(lines.length, 3);
+  assert.ok(!lines.some((l) => /nine seconds|three nights/.test(l)), lines.join(" | "));
+  assert.equal(freshLines("Only one line here today.", []).length, 1);
 });

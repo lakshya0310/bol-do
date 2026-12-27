@@ -110,9 +110,15 @@ export function reducer(s: State, a: Action): State {
       return last ? { ...s, ...last, undo: s.undo.slice(0, -1) } : s;
     }
     case "hooks": {
-      const targetHooks = { ...s.targetHooks };
-      for (const h of a.hooks) targetHooks[`${a.targetId}:${h.id}`] = h.target;
-      return { ...s, hooks: a.hooks, targetHooks };
+      // New hooks replace the old ones everywhere, so an old one comes off the top of the post first.
+      const targetHooks = Object.fromEntries(a.hooks.map((h) => [`${a.targetId}:${h.id}`, h.target]));
+      const panes = Object.fromEntries(
+        Object.entries(s.panes)
+          // Versions in other languages were written with the old hooks. They are written again when asked for.
+          .filter(([key]) => !s.hooks.length || !key.includes(":target:") || key.endsWith(`:${a.targetId}`))
+          .map(([key, p]) => [key, { ...p, text: withoutHook(p.text, hookFor(s, key, s.applied)) }]),
+      );
+      return { ...s, hooks: a.hooks, targetHooks, panes, applied: null };
     }
     case "hook": {
       const id = s.applied === a.id ? null : a.id; // tapping the applied hook takes it off

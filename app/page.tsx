@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { cacheAudio, cachedAudio, toFile } from "@/lib/audio";
 import { api, ApiError, flag, post, store } from "@/lib/client";
-import { saidSoFar } from "@/lib/check";
+import { saidSoFar, xLength } from "@/lib/check";
 import { addUsage, fmt, rupees, STOP_TTS_AT, WARN_AT } from "@/lib/cost";
 import { sha256 } from "@/lib/hash";
 import { byDictCode, byId, DEFAULT_TARGET, ENGLISH, extraById, LANGS, targetLabel } from "@/lib/languages";
@@ -21,6 +21,7 @@ import { SayChange } from "./components/SayChange";
 import { PlatformIcon, Working } from "./components/icons";
 import { SpeakChips } from "./components/SpeakChips";
 import { SpeakButton } from "./components/SpeakButton";
+import { ThreadCard } from "./components/ThreadCard";
 import { TranscriptCard } from "./components/TranscriptCard";
 import { VoiceSetup } from "./components/VoiceSetup";
 
@@ -40,6 +41,10 @@ export default function Home() {
   const [loadingPane, setLoadingPane] = useState<PaneId | null>(null);
   const [cheap, setCheap] = useState(false);
   const [note, setNote] = useState("");
+  const [hookCost, setHookCost] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [thread, setThread] = useState(false);
+  const seenHooks = useRef<string[]>([]);
   const [started, setStarted] = useState(false); // the orange opening screen gives way at the first recording
   const [file, setFile] = useState<{ name: string; status: "reading" | "done" | "failed"; problem?: string } | null>(null);
   const [changing, setChanging] = useState<"" | "listening" | "changing">("");
@@ -157,10 +162,12 @@ export default function Home() {
     const st = latest.current;
     const hooks = part === "target" && st.hooks.length && !st.targetHooks[`${targetId}:A`]
       ? Object.fromEntries(st.hooks.map((h) => [h.id, h.english])) : undefined;
+    const on = platform === "x" && st.hooks.find((h) => h.id === st.applied);
+    const hookLength = on ? Math.max(...[on.voice, on.english, st.targetHooks[`${targetId}:${on.id}`] ?? ""].map(xLength)) : undefined;
     const request = part === "target" && extraById(targetId)
       ? api("/api/translate", post({ text: english, langId: targetId, hooks }), onWait)
       : api("/api/write", post({
-          transcript: st.transcript, facts: st.facts, spoken: st.spoken, platform, part, targetId, hooks,
+          transcript: st.transcript, facts: st.facts, hookLength, spoken: st.spoken, platform, part, targetId, hooks,
           reference: st.reference?.text, changes: edit?.changes ?? st.changes, current: edit?.current, english: part === "target" && !edit ? english : undefined, alreadyCut: edit?.alreadyCut,
         }), onWait);
     const reply: WriteReply = await (await request).json();
@@ -171,6 +178,7 @@ export default function Home() {
   async function writeAll(platform: Platform) {
     const id = run.current;
     const { targetId } = latest.current;
+    setThread(false);
     dispatch({ type: "error", error: null, stage: "writing" });
     dispatch({ type: "set", patch: { platform } });
     try {
@@ -195,18 +203,41 @@ export default function Home() {
     }
   }
 
-  async function loadHooks(voice: string, platform: Platform, applyBest = false) {
+  async function loadHooks(voice: string, platform: Platform, applyBest = false, avoid?: string[]) {
     const id = run.current;
     const { spoken, targetId } = latest.current;
     try {
-      const r = await (await api("/api/hooks", post({ post: voice, platform, spoken, targetId }), onWait)).json();
+      const r = await (await api("/api/hooks", post({ post: voice, platform, spoken, targetId, avoid }), onWait)).json();
       spend(r.usage);
       if (id !== run.current) return;
+      setHookCost(rupees(r.usage));
+      // The language was changed while these were being written, so their third version is the wrong one.
+      if (avoid && targetId !== latest.current.targetId) return;
       dispatch({ type: "hooks", hooks: r.hooks, targetId });
       if (applyBest) dispatch({ type: "hook", id: (r.hooks as Hook[]).reduce((a, b) => (b.p > a.p ? b : a)).id });
     } catch (e) {
-      if (id === run.current) fail(e, () => { dispatch({ type: "error", error: null }); void loadHooks(voice, platform, applyBest); });
+      if (id === run.current) fail(e, () => { dispatch({ type: "error", error: null }); void loadHooks(voice, platform, applyBest, avoid); });
     }
+  }
+
+  async function newHooks() {
+    const st = latest.current;
+    const id = run.current;
+    stop();
+    setRefreshing(true);
+    seenHooks.current = [...seenHooks.current, ...st.hooks.map((h) => h.voice)].slice(-9);
+    await loadHooks(baseText(st, paneKey(st.platform, "voice", st.targetId)), st.platform, st.applied !== null, seenHooks.current);
+    if (id === run.current) setRefreshing(false);
+  }
+
+  /** A thread carries the full post, so the checks have to read that and not the version cut for X. */
+  function openThread(on: boolean) {
+    setThread(on);
+    const from: Platform = on ? "linkedin" : "x";
+    const st = latest.current;
+    const text = (p: PaneId) => st.panes[paneKey(from, p, st.targetId)]?.text ?? "";
+    void checkRegret(text("voice"), from);
+    void checkClaims(text("english"));
   }
 
   async function checkRegret(text: string, platform: Platform) {
@@ -442,8 +473,14 @@ export default function Home() {
   const spokenLang = byDictCode(s.spoken);
   const opening = s.stage === "idle" && !started;
   const paneOf = (p: PaneId) => s.panes[paneKey(s.platform, p, s.targetId)];
-  const removed = [...new Set((["voice", "english", "target"] as PaneId[]).flatMap((p) => paneOf(p)?.removed ?? []))];
+  // An open thread shows the full post, so what was taken out of that counts too.
+  const shownOn: Platform[] = thread ? [s.platform, "linkedin"] : [s.platform];
+  const removed = [...new Set(shownOn.flatMap((on) => (["voice", "english", "target"] as PaneId[]).flatMap((p) => s.panes[paneKey(on, p, s.targetId)]?.removed ?? [])))];
   const targetWaiting = !paneOf("target");
+  const full = ([["voice", spokenLang?.label ?? "Your voice"], ["english", "English"], ["target", targetLabel(s.targetId)]] as [PaneId, string][])
+    .map(([id, label]) => ({ id, label, text: s.panes[paneKey("linkedin", id, s.targetId)]?.text ?? "" }))
+    // Speaking English or keeping the third version in your own language gives the same label twice.
+    .filter((v, i, all) => v.text && all.findIndex((o) => o.label === v.label) === i);
   const voiceLine = useClone ? "Cloned from your 15-second sample on Sarvam" : "Persona voice";
 
   const pane = (id: PaneId, title: React.ReactNode, langId: string | undefined, busyLine: string) => {
@@ -607,9 +644,16 @@ export default function Home() {
             )}
 
             {s.hooks.length > 0 ? (
-              <HookPicker hooks={s.hooks} applied={s.applied} onPick={(id: HookId) => { stop(); dispatch({ type: "hook", id }); }} />
+              <HookPicker
+                hooks={s.hooks} applied={s.applied} busy={refreshing} cost={fmt(hookCost)}
+                onRefresh={broke || changing || targetWaiting || s.stage === "writing" ? undefined : () => void newHooks()}
+                onPick={(id: HookId) => { stop(); dispatch({ type: "hook", id }); }}
+              />
             ) : (
               s.stage !== "writing" && !s.error && <p role="status" className="text-dim">Thinking of three ways to open it…</p>
+            )}
+            {s.platform === "x" && s.stage !== "writing" && full.length > 0 && xLength(full[0].text) > 280 && (
+              <ThreadCard versions={full} open={thread} onOpen={openThread} />
             )}
             {s.stage !== "writing" && (
               <>
@@ -638,6 +682,9 @@ export default function Home() {
                       setNote("");
                       setHeard("");
                       setChanging("");
+                      setRefreshing(false);
+                      setThread(false);
+                      seenHooks.current = [];
                       removeFile();
                       dispatch({ type: "reset" });
                     }}

@@ -1,5 +1,5 @@
 import { chatJson } from "./chat";
-import { splitSentences, wordCount } from "./check";
+import { splitSentences, wordCount, xLength } from "./check";
 import { addUsage } from "./cost";
 import { ALIGN, KEEP_QUESTION } from "./prompts";
 import { sarvamJson } from "./sarvam";
@@ -71,7 +71,7 @@ export function fit<T extends Texts>(texts: T, scores: number[], align: Alignmen
   const ranked = scores.map((s, i) => (i === 0 ? Infinity : s));
   for (let keep = 0.95; keep > 0; keep -= 0.05) {
     out = cut(texts, choose(texts.english, ranked, keep), align);
-    if ([out.voice, out.english, out.target ?? ""].every((t) => [...t].length <= max)) break;
+    if ([out.voice, out.english, out.target ?? ""].every((t) => xLength(t) <= max)) break;
   }
   return out;
 }

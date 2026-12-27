@@ -34,58 +34,71 @@ Thing I learned in the Sarvam docs today: the clip endpoint takes 30 seconds max
 So it goes through /v2/dictate/jobs instead, poll every 5s. Same price, ₹0.50 a minute. Reading the limits first saved me a rewrite.
 [TAG] #BolDo
 ```
-5. (23:00)
+5. (with the demo video, phone version)
 ```
-Day 1 done: record in the browser, upload, get text back with my own project names spelled right, and a footer that tells me what each run cost.
+I never post about the work I do. Writing about myself feels like bragging.
 
-Tomorrow it has to write like me. [LIVE LINK]
-[TAG] #BolDo
+So I built Bol Do. Talk for 90 seconds, get a post in your own words, in 10 Indian languages + English.
+
+Sound on 🔊
+https://bol-do-one.vercel.app/
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
 
-**Day 2 — it writes you**
+**Day 2 — it writes you** (images are in `video/posts/`, which is not committed)
 
-1. (09:30)
+1. (now, with `1-not-in-your-note.png`)
 ```
-The hardest line in my prompt today:
+Yesterday my app put words in my mouth.
 
-"Use only facts in the note. Never add a result, number, tool or claim that is not in it."
+On short voice notes it added lessons I never said. 9 times in 18 test runs.
 
-An LLM writing your post will happily invent a metric to make it land better. That is the one thing that makes it unusable.
-[TAG] #BolDo
+Now a second model checks every version against my note. Next 17 runs: 0.
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
-2. (12:30)
+2. (12:30, with `2-home.png`)
 ```
-Ten Indian languages, one table, one code path.
+One screen, ten Indian languages.
 
-Dictate detects the language. 105B writes in it. Bulbul speaks it. The only per-language thing in the whole app is the voice id.
+Dictate hears which one you speak. Sarvam 105B writes in it. Bulbul reads it back.
 
-Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi, Odia.
-[TAG] #BolDo
+My test script ran all ten, and the sample posts and audio are in the repo.
+
+https://bol-do-one.vercel.app/
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
-3. (16:00)
+3. (16:00, with `3-hooks.png`)
 ```
-Hooks now come with a number instead of a vibe.
+Which opening line should your post start with?
 
-Sarvam Prism ranks three candidates as a choice question and returns a probability for each: A 21%, B 62%, C 17%.
+Bol Do writes three, and Sarvam Prism gives each one a probability instead of a vibe.
 
-No parsing, no "reply with one of these labels". Typed probabilities over the actual options.
-[TAG] #BolDo
+Don't like them? Get three new ones for about ₹0.02.
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
-4. (20:00)
+4. (20:00, with `4-thread.png`)
 ```
-The regret check is my favourite part and it is not a classifier.
+New today: say it once, post it as a thread.
 
-Four yes/no questions to Prism, each with a probability: is this too personal, does it read like an ad, does it name someone who would object.
+Bol Do splits a long post into numbered parts for X. It only cuts at the end of a sentence, never halfway through your thought.
 
-Plus a regex pass for phone numbers, because regex never hallucinates.
-[TAG] #BolDo
+https://bol-do-one.vercel.app/
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
-5. (23:00)
+5. (23:00, with a 15-second screen recording)
 ```
-Day 2: a recording now becomes three posts, three ranked hooks and a regret list.
+Day 2 of Bol Do, done.
 
-Cost of one full run so far: about ₹2. Ten days of this would cost less than a coffee.
-[TAG] #BolDo
+Asking the model for "something different" got me the same three lines again. Pointing it at parts of the post it hadn't used fixed that.
+
+Tomorrow: my own voice, end to end.
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
 
 **Day 3 — it sounds like you**

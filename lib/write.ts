@@ -37,6 +37,8 @@ async function compose(req: WriteRequest): Promise<WriteReply> {
   const said = saidSoFar({ transcript: req.transcript, changes, reference: req.reference, earlier: [req.english, ...Object.values(req.current ?? {})] });
   const quote = (s: string) => `"""\n${s.replaceAll('"""', '"')}\n"""`;
 
+  const max = 280 - (req.hookLength ? Math.min(req.hookLength + 2, 140) : 0);
+  const lengthRule = LENGTH_RULE[req.platform].replace("280", String(max));
   const keys = [...panes, ...(req.hooks ? ["hooks"] : [])];
   const facts = req.facts?.facts?.length ? `\n\nFacts in the note:\n${req.facts.facts.map((f) => `- ${f}`).join("\n")}` : "";
   const language =
@@ -65,7 +67,7 @@ async function compose(req: WriteRequest): Promise<WriteReply> {
 ${quote(req.transcript)}${facts}`;
   const user = `${note}${reference}${edits}${current}${english}
 
-Platform: ${LENGTH_RULE[req.platform]}
+Platform: ${lengthRule}
 ${language}
 ${req.current ? EDIT : follow ? FOLLOW : SHAPE}${carry}
 
@@ -106,8 +108,8 @@ Write the post now. Return JSON with only these keys: ${keys.join(", ")}. Give e
     if (r) return `"${r}" is romanised. Write in ${langOf[r]!.script} script only.`;
     const mixed = panes.find((p) => langOf[p] && mixesScripts(text(v, p), langOf[p]!));
     if (mixed) return `"${mixed}" mixes in a third script. Use ${langOf[mixed]!.script} script and Latin letters only.`;
-    const long = panes.find((p) => tooLong(text(v, p), req.platform));
-    if (long) return `"${long}" is too long. ${LENGTH_RULE[req.platform]}`;
+    const long = panes.find((p) => tooLong(text(v, p), req.platform, max));
+    if (long) return `"${long}" is too long. ${lengthRule}`;
     const part = !req.current && req.platform === "linkedin" && panes.find((p) => cutShort(text(v, p), req.english ?? req.transcript));
     if (part) return `"${part}" stops early and leaves out most of what was said. Write the whole post.`;
     const leak = panes.map((p) => leakedOrder(text(v, p), changes.join(". "))).find(Boolean);
@@ -132,11 +134,11 @@ Write the post now. Return JSON with only these keys: ${keys.join(", ")}. Give e
   reply.usage = addUsage(usage, checking);
   for (const [i, p] of panes.entries()) reply[p] = cutClaims(text(value, p), left[i].map((c) => c.quote));
 
-  if (req.platform === "x" && panes.some((p) => tooLong(reply[p]!, "x"))) {
+  if (req.platform === "x" && panes.some((p) => tooLong(reply[p]!, "x", max))) {
     const against = reply.english ?? req.english ?? req.current?.english;
     const main = reply.voice ?? reply.target;
     if (against && main) {
-      const short = await fitPosts({ voice: main, english: against }, 280);
+      const short = await fitPosts({ voice: main, english: against }, max);
       reply.usage = addUsage(reply.usage, short.usage);
       if (req.part === "own") Object.assign(reply, { voice: short.voice, english: short.english });
       else reply.target = short.voice;

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { xLength } from "@/lib/check";
 import { Working } from "./icons";
 import type { Pane } from "@/lib/state";
 import type { Platform } from "@/lib/types";
@@ -11,7 +12,7 @@ export function PostPane({ title, mine, glyph, pane, platform, busyLine, voiceLi
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const text = pane?.text ?? "";
-  const count = [...text].length;
+  const count = platform === "x" ? xLength(text) : [...text].length;
   const over = platform === "x" && count > 280;
 
   useEffect(() => {

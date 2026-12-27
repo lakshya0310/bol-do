@@ -15,9 +15,9 @@ Writing about your own work feels like bragging, and doing it in three languages
 3. **Add a photo or PDF** if you like, such as a slide or poster. It is used only to spell names and get numbers right.
 4. **Read three versions**: your voice, English, and a third language from a list of ten. Switch between LinkedIn and X lengths.
 5. **Say a change.** "Make it shorter and leave out the name", in any language. Every version is rewritten, and you can undo it.
-6. **Pick a hook.** Each of three has a probability from Sarvam Prism. Tapping one puts it on top of every version.
+6. **Pick a hook.** Each of three has a probability from Sarvam Prism. Tapping one puts it on top of every version. Ask for three new ones and the button tells you what that costs.
 7. **Check before posting.** Prism scores four questions about regret. A second model compares the post with your note and quotes anything you did not say. A plain regex pass removes phone numbers, emails, links, @handles and addresses. Nothing is blocked.
-8. **Hear it** in your cloned voice, then copy it or post it: LinkedIn and X open with the text already filled in.
+8. **Hear it** in your cloned voice, then copy it or post it: LinkedIn and X open with the text already filled in. A long post can go to X as a numbered thread, split only at sentence ends.
 
 | Open | Record |
 |---|---|

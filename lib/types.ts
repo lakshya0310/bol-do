@@ -53,6 +53,7 @@ export type WriteRequest = {
   reference?: string; // text from an attached photo or document
   changes?: string[]; // spoken edits, in English, oldest first
   current?: Partial<Record<PaneId, string>>; // set when the last change edits existing text
+  hookLength?: number; // the opening line on the post, which takes room on X
   english?: string; // the finished English, which a new third version follows
   alreadyCut?: boolean; // the shortening part of the last change is done
 };

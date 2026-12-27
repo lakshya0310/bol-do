@@ -28,8 +28,17 @@ export function newNumbers(post: string, source: string): string[] {
   return [...numbers(post)].filter((n) => !known.has(n));
 }
 
-export function tooLong(text: string, platform: Platform): boolean {
-  return platform === "x" ? [...text].length > 280 : text.split(/\s+/).length > 240;
+/** Length the way X counts it: links are 23, and emoji and scripts outside its short list are 2 a letter. */
+export const xLength = (text: string) =>
+  [...text.normalize("NFC").replace(/https?:\/\/\S+/g, "x".repeat(23)).replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*/gu, "xx")]
+    .reduce((n, c) => {
+      const code = c.codePointAt(0)!;
+      return n + (code <= 4351 || (code >= 8192 && code <= 8205) || (code >= 8208 && code <= 8223) || (code >= 8242 && code <= 8247) ? 1 : 2);
+    }, 0);
+
+/** `max` is for X, where an opening line already on the post takes up some of the 280. */
+export function tooLong(text: string, platform: Platform, max = 280): boolean {
+  return platform === "x" ? xLength(text) > max : text.split(/\s+/).length > 240;
 }
 
 const SHORT = "(?:short(?:er)?|small(?:er)?|brief(?:er)?|concise|crisp(?:er)?|tight(?:er)?|less long|half)";
@@ -85,6 +94,18 @@ export function saidSoFar({ transcript, changes = [], reference, earlier = [] }:
     old.length && `The speaker has already read and accepted this text, so everything in it is true:\n${old.join("\n\n")}`,
     reference && `From an attached document:\n${reference}`,
   ].filter(Boolean).join("\n\n");
+}
+
+const wordsOf = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
+/** The sentences that earlier hooks used least, so that new hooks open somewhere new. */
+export function freshLines(post: string, used: string[], count = 3): string[] {
+  const taken = wordsOf(used.join(" "));
+  const rows = splitSentences(post).map((s, i) => {
+    const words = [...wordsOf(s.text)];
+    return { text: s.text, i, size: words.length, seen: words.filter((w) => taken.has(w)).length / (words.length || 1) };
+  });
+  const full = rows.filter((r) => r.size >= 5);
+  return (full.length >= count ? full : rows).sort((a, b) => a.seen - b.seen || a.i - b.i).slice(0, count).map((r) => r.text);
 }
 
 /** True when most of the note is missing: now and then the model stops after one paragraph. */
