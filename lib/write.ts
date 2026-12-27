@@ -5,6 +5,8 @@ import { byDictCode, byId, ENGLISH } from "./languages";
 import { checkFacts } from "./factcheck";
 import { EDIT, FOLLOW, LENGTH_RULE, REFERENCE_RULE, SHAPE, VOICE_MATCH } from "./prompts";
 import { fitPosts, shortenPosts } from "./shorten";
+import { postLines, trace } from "./sources";
+import { translate } from "./translate";
 import { type Claim, HOOK_IDS, type HookId, type PaneId, type Usage, type WriteReply, type WriteRequest } from "./types";
 
 const clean = (s: string) => s.replace(/\s*[—–]\s*/g, ", ").trim();
@@ -99,9 +101,25 @@ Write the post now. Return JSON with only these keys: ${keys.join(", ")}. Give e
   const seen = new Map<string, Promise<Claim[]>>();
   const unsaid = (post: string) => {
     if (!seen.has(post))
-      seen.set(post, checkFacts(said, post).then((r) => { checking = addUsage(checking, r.usage); return r.claims; }).catch(() => []));
+      seen.set(post, checkFacts(said, post).then(async (r) => {
+        checking = addUsage(checking, r.usage);
+        return follow && r.claims.length ? secondOpinion(post, r.claims) : r.claims;
+      }).catch(() => []));
     return seen.get(post)!;
   };
+  // The check sometimes doubts a faithful translation. The English is checked already, so a line that matches it stays.
+  const secondOpinion = async (post: string, claims: Claim[]) => {
+    const lines = postLines(post);
+    const r = await trace(lines, postLines(req.english!)).catch(() => null);
+    if (!r) return claims;
+    checking = addUsage(checking, r.usage);
+    const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+    return claims.filter((c) => {
+      const at = lines.findIndex((l) => flat(l).includes(c.quote) || c.quote.includes(flat(l)));
+      return at < 0 || !r.from[at].length;
+    });
+  };
+  const thin = (post: string) => Boolean(follow) && req.platform === "linkedin" && postLines(post).length < postLines(req.english!).length * 0.7;
 
   const { value, usage } = await chatJson(VOICE_MATCH, user, schema, valid, async (v) => {
     const r = romanised(v);
@@ -112,6 +130,7 @@ Write the post now. Return JSON with only these keys: ${keys.join(", ")}. Give e
     if (long) return `"${long}" is too long. ${lengthRule}`;
     const part = !req.current && req.platform === "linkedin" && panes.find((p) => cutShort(text(v, p), req.english ?? req.transcript));
     if (part) return `"${part}" stops early and leaves out most of what was said. Write the whole post.`;
+    if (follow && thin(text(v, "target"))) return `"target" leaves things out. Say everything these ${splitSentences(req.english!).length} sentences say:\n${quote(req.english!)}`;
     const leak = panes.map((p) => leakedOrder(text(v, p), changes.join(". "))).find(Boolean);
     if (leak) return `"${leak}" is an instruction to you, not part of the post. Take that sentence out and do what it says.`;
     const name = req.current && removedNames(changes.at(-1) ?? "").find((n) => panes.some((p) => new RegExp(`\\b${n}\\b`, "i").test(text(v, p))));
@@ -133,6 +152,13 @@ Write the post now. Return JSON with only these keys: ${keys.join(", ")}. Give e
   const left = await Promise.all(panes.map((p) => unsaid(text(value, p))));
   reply.usage = addUsage(usage, checking);
   for (const [i, p] of panes.entries()) reply[p] = cutClaims(text(value, p), left[i].map((c) => c.quote));
+  if (follow && thin(reply.target!)) {
+    const whole = await translate(req.english!, target.id).catch(() => null);
+    if (whole) {
+      reply.target = clean(whole.text);
+      reply.usage = addUsage(reply.usage, whole.usage);
+    }
+  }
 
   if (req.platform === "x" && panes.some((p) => tooLong(reply[p]!, "x", max))) {
     const against = reply.english ?? req.english ?? req.current?.english;
