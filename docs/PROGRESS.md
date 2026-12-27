@@ -35,6 +35,9 @@ A box is ticked only when its "done when" was seen working.
 - [x] Post on LinkedIn and X, with the right length for each. Both open on the developer's PC and X on their phone. On phones LinkedIn goes through the share sheet, which opens; not yet confirmed that LinkedIn fills in the text
 - [x] Louder look, asked for on 26 Dec: orange opening screen, language buttons in ten scripts, wide waveform, big hook scores
 - [x] Nothing you did not say: a second model checks every version, and the third one is written from the finished English. Short test notes went from 9 flagged versions in 18 runs to 0 in 17
+- [x] Sample notes in three languages, so the whole journey works without a microphone (27 Dec)
+- [x] "Where I said it": each line of the post beside the sentence of the note it came from (27 Dec)
+- [x] Resolution tracker: posts a week, and weeks in a row (27 Dec)
 - [ ] **Block C**: phone check on mobile data, repo check, language evidence check
 
 ## Where the live API differs from the brief

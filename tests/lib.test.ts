@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { asksMore, cutClaims, cutShort, freshLines, leakedOrder, newNumbers, removedNames, saidSoFar, scriptShare, shortenTo, splitSentences, splitText, stillToDo, withoutShorten, xLength } from "../lib/check";
 import { realClaims } from "../lib/factcheck";
 import { isComplete, keep, parseSaved, snapshot, titleOf, type Saved } from "../lib/history";
+import { addPosted, parseGoal, progress, weekStart } from "../lib/goal";
+import { noteLines, postLines } from "../lib/sources";
 import { byDictCode, byId, EXTRA, LANGS, spoken, targetLabel } from "../lib/languages";
 import { scrub } from "../lib/scrub";
 import { composeUrl, needsShareSheet } from "../lib/share";
@@ -261,4 +263,26 @@ test("saved posts: ten at most, opened as they were, and a broken list is ignore
 
   assert.deepEqual(parseSaved("{not json"), []);
   assert.equal(parseSaved(JSON.stringify([{ id: "x" }, null, list[0]])).length, 1);
+});
+
+test("the resolution counts a post once, by week, and a week still running keeps the streak", () => {
+  const sunday = new Date(2026, 11, 27, 22).getTime();
+  const monday = new Date(2026, 11, 28, 1).getTime();
+  assert.equal(weekStart(sunday), new Date(2026, 11, 21).getTime());
+  assert.equal(weekStart(monday), new Date(2026, 11, 28).getTime());
+  let g = { ...parseGoal(null), perWeek: 2 };
+  assert.deepEqual(progress(g, sunday), { done: 0, weeks: 0 });
+  g = addPosted(addPosted(addPosted(g, "a", sunday), "a", sunday), "b", sunday);
+  assert.deepEqual(progress(g, sunday), { done: 2, weeks: 1 });
+  assert.deepEqual(progress(g, monday), { done: 0, weeks: 1 });
+  g = addPosted(addPosted(g, "c", new Date(2026, 11, 15).getTime()), "d", new Date(2026, 11, 16).getTime());
+  assert.deepEqual(progress(g, monday), { done: 0, weeks: 2 });
+  assert.deepEqual(parseGoal("{bad"), { perWeek: 0, posted: [] });
+  assert.deepEqual(parseGoal(JSON.stringify(g)), g);
+});
+
+test("source lines leave out hashtags and count spoken edits as the speaker's own words", () => {
+  assert.deepEqual(postLines("I fixed it. It took a day.\n\n#buildinpublic #sarvam"), ["I fixed it.", "It took a day."]);
+  assert.deepEqual(postLines("मैंने ठीक किया। #काम"), ["मैंने ठीक किया।"]);
+  assert.deepEqual(noteLines("I fixed it. Then I slept.", ["say it took a day"]), ["I fixed it.", "Then I slept.", "You asked for: say it took a day"]);
 });

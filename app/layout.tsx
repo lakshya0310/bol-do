@@ -6,8 +6,10 @@ import "./globals.css";
 const display = Baloo_2({ subsets: ["devanagari", "latin"], weight: ["700", "800"], variable: "--font-baloo" });
 
 export const metadata: Metadata = {
-  title: "Bol Do",
-  description: "Talk for about 90 seconds. Get a post you can publish, in your own voice, in ten Indian languages.",
+  metadataBase: new URL("https://bol-do-one.vercel.app"),
+  title: "Bol Do: talk for 90 seconds, get a post",
+  description: "Speak in any of ten Indian languages. Get a post for LinkedIn or X where every line is something you really said. Built on Sarvam.",
+  twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = { themeColor: "#0b0b0f", width: "device-width", initialScale: 1 };
 

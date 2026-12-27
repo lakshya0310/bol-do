@@ -4,12 +4,14 @@ import { cacheAudio, cachedAudio, dropAudio, toFile } from "@/lib/audio";
 import { api, ApiError, flag, post, store } from "@/lib/client";
 import { saidSoFar, xLength } from "@/lib/check";
 import { addUsage, fmt, rupees, STOP_TTS_AT, WARN_AT } from "@/lib/cost";
+import { addPosted, parseGoal, progress, type Goal } from "@/lib/goal";
 import { sha256 } from "@/lib/hash";
 import { isComplete, keep, parseSaved, snapshot, type Saved } from "@/lib/history";
 import { byDictCode, byId, DEFAULT_TARGET, ENGLISH, extraById, LANGS, targetLabel } from "@/lib/languages";
 import { shrink } from "@/lib/photo";
 import { scrub } from "@/lib/scrub";
 import { composeUrl, needsShareSheet, platformName } from "@/lib/share";
+import { noteLines, postLines, type Sources } from "@/lib/sources";
 import { baseText, initial, paneKey, reducer, type Regret } from "@/lib/state";
 import type { Claim, DocReply, Hook, HookId, JobReply, PaneId, Platform, Usage, WriteReply } from "@/lib/types";
 import { ErrorBanner } from "./components/ErrorBanner";
@@ -19,8 +21,11 @@ import { PostPane } from "./components/PostPane";
 import { Recorder } from "./components/Recorder";
 import { RecentPosts } from "./components/RecentPosts";
 import { RegretStrip } from "./components/RegretStrip";
+import { Resolution } from "./components/Resolution";
+import { Samples } from "./components/Samples";
 import { SayChange } from "./components/SayChange";
 import { PlatformIcon, Working } from "./components/icons";
+import { SourceCard } from "./components/SourceCard";
 import { SpeakChips } from "./components/SpeakChips";
 import { SpeakButton } from "./components/SpeakButton";
 import { ThreadCard } from "./components/ThreadCard";
@@ -61,6 +66,10 @@ export default function Home() {
   const claimCache = useRef(new Map<string, Claim[]>());
   const fileRun = useRef(0);
   const run = useRef(0); // a new session makes older replies stale
+  const [goal, setGoal] = useState<Goal>({ perWeek: 0, posted: [] });
+  const [sampleUrl, setSampleUrl] = useState("");
+  const [tracing, setTracing] = useState(false);
+  const sourceCache = useRef(new Map<string, Sources>());
   const [recent, setRecent] = useState<Saved[]>([]);
   const session = useRef<Pick<Saved, "id" | "at" | "audio"> | null>(null); // the saved post on screen
   const latest = useRef(s);
@@ -74,6 +83,7 @@ export default function Home() {
     setSpokenChoice(store.get("spoken") ?? "auto");
     setCheap(flag("cheap") === "1");
     setRecent(parseSaved(store.get("recent")));
+    setGoal(parseGoal(store.get("goal")));
     player.current = new Audio();
     const a = player.current;
     a.onended = () => dispatch({ type: "speaking", pane: null });
@@ -83,7 +93,7 @@ export default function Home() {
   // Saved as it changes, so closing the tab never loses a post.
   useEffect(() => {
     if (s.stage !== "writing") savePost();
-  }, [s.stage, s.panes, s.hooks, s.applied, s.regret, s.claims, s.dismissed]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.stage, s.panes, s.hooks, s.applied, s.regret, s.claims, s.sources, s.dismissed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function savePost() {
     const st = latest.current;
@@ -118,8 +128,24 @@ export default function Home() {
     void dropAudio(unused([p], list));
   }
 
+  function saveGoal(next: Goal) {
+    store.set("goal", JSON.stringify(next));
+    setGoal(next);
+  }
+
+  /** Sent to a site is as far as this app can see, so that is what counts. */
+  function countPost(): string {
+    if (latest.current.sample || !session.current) return "";
+    const next = addPosted(parseGoal(store.get("goal")), session.current.id, Date.now());
+    saveGoal(next);
+    if (!next.perWeek) return "";
+    const { done } = progress(next, Date.now());
+    return done >= next.perWeek ? " That is your resolution done for this week." : ` That is ${done} of ${next.perWeek} this week.`;
+  }
+
   function startOver() {
     stop();
+    setSampleUrl("");
     setStarted(false);
     run.current++;
     session.current = null;
@@ -154,22 +180,39 @@ export default function Home() {
 
   // ---- Dictate ----
 
-  async function upload(blob: Blob) {
+  async function useSample(sample: string) {
+    const id = ++run.current;
+    setStarted(true);
+    const url = `/samples/${sample}.m4a`;
+    dispatch({ type: "error", error: null, stage: "uploading" });
+    try {
+      const blob = await (await api(url)).blob();
+      if (id !== run.current) return;
+      setSampleUrl(url);
+      dispatch({ type: "set", patch: { sample: true } });
+      await upload(new Blob([blob], { type: "audio/mp4" }), true);
+    } catch (e) {
+      if (id === run.current) fail(e, () => void useSample(sample), "idle");
+    }
+  }
+
+  async function upload(blob: Blob, sample = false) {
     const id = ++run.current;
     take.current = blob;
     jobId.current = null;
     dispatch({ type: "error", error: null, stage: "uploading" });
-    if (!voiceId && !store.get("voice-skipped") && !cheap) setVoiceStep("ask");
+    if (!sample) { setSampleUrl(""); dispatch({ type: "set", patch: { sample: false } }); }
+    if (!sample && !voiceId && !store.get("voice-skipped") && !cheap) setVoiceStep("ask");
     try {
       const form = new FormData();
       form.append("file", toFile(blob, "note"));
-      form.append("language", spokenChoice === "auto" ? "auto" : (LANGS.find((l) => l.id === spokenChoice) ?? ENGLISH).dict);
+      form.append("language", sample || spokenChoice === "auto" ? "auto" : (LANGS.find((l) => l.id === spokenChoice) ?? ENGLISH).dict);
       const r = await (await api("/api/dictate", { method: "POST", body: form }, onWait)).json();
       if (id !== run.current) return;
       jobId.current = r.jobId;
       await poll(id);
     } catch (e) {
-      if (id === run.current) fail(e, () => upload(blob), "idle");
+      if (id === run.current) fail(e, () => upload(blob, sample), "idle");
     }
   }
 
@@ -188,7 +231,7 @@ export default function Home() {
         if (r.state === "Failed" || forced === "failed")
           return fail(
             new ApiError({ status: 422, code: "job_failed", message: r.error?.message ?? "The job failed." }),
-            () => take.current && upload(take.current),
+            () => take.current && upload(take.current, latest.current.sample),
             "idle",
           );
         if (r.state !== "Completed") continue;
@@ -342,6 +385,37 @@ export default function Home() {
       if (id === run.current) dispatch({ type: "set", patch: { claims: "failed", wait: 0 } });
     }
   }
+
+  // Runs once the text has been still for a moment, so a hook, an edit and an undo are all covered here.
+  const traced = s.stage === "reviewing" || s.stage === "speaking" ? s.panes[paneKey(s.platform, "voice", s.targetId)]?.text ?? "" : "";
+  useEffect(() => {
+    setTracing(false);
+    if (!traced.trim() || latest.current.sources?.text === traced || latest.current.error?.status === 402) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const { transcript, changes } = latest.current;
+      const note = noteLines(transcript, changes);
+      const lines = postLines(traced);
+      if (!note.length || !lines.length) return;
+      setTracing(true);
+      try {
+        const key = JSON.stringify([note, lines]);
+        let found = sourceCache.current.get(key);
+        if (!found) {
+          const j: { from: number[][]; usage: Usage } = await (await api("/api/sources", post({ lines, note }), onWait)).json();
+          spend(j.usage);
+          found = { text: traced, note, lines: lines.map((text, i) => ({ text, from: j.from[i] })) };
+          sourceCache.current.set(key, found);
+        }
+        if (live) dispatch({ type: "set", patch: { sources: { ...found, text: traced } } });
+      } catch {
+        if (live) dispatch({ type: "set", patch: { sources: null, wait: 0 } }); // an extra: it never stops the post
+      } finally {
+        if (live) setTracing(false);
+      }
+    }, 1200);
+    return () => { live = false; clearTimeout(timer); };
+  }, [traced]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Spoken changes ----
 
@@ -597,6 +671,7 @@ export default function Home() {
       setNote("Pick LinkedIn in the list. The post is copied too, in case the box opens empty.");
       try {
         await navigator.share({ text });
+        setNote(`The post is copied too, in case the box opened empty.${countPost()}`);
         return;
       } catch (e) {
         if ((e as Error).name === "AbortError") return setNote(""); // closed without choosing
@@ -604,7 +679,8 @@ export default function Home() {
       window.open(composeUrl(platform, text), "_blank", "noopener");
     }
     const site = platform === "x" ? "x.com" : "linkedin.com";
-    setNote((await copied) ? `The post is copied too. If the box is empty or no tab opened, go to ${site} and paste it.` : "");
+    const counted = countPost();
+    setNote(((await copied) ? `The post is copied too. If the box is empty or no tab opened, go to ${site} and paste it.` : "") + counted);
   }
 
   return (
@@ -625,7 +701,7 @@ export default function Home() {
               <div className="text-center lg:text-left">
                 <h1 lang="hi" className="pt-[0.14em] font-display text-[clamp(104px,19vw,264px)] font-extrabold leading-[0.95]">बोल दो</h1>
                 <p className="mx-auto max-w-md text-lead font-semibold lg:mx-0">
-                  Talk for about 90 seconds. What did you do today? Get a post in your own language, in your own voice.
+                  Talk for about 90 seconds about your day. Get a post in your own language, where every line is something you really said.
                 </p>
               </div>
             )}
@@ -638,9 +714,11 @@ export default function Home() {
             />
             {opening && (
               <div className="lg:col-span-2">
+                <div className="mb-6"><Samples disabled={broke} onPick={(id) => void useSample(id)} /></div>
                 <SpeakChips value={spokenChoice} onChange={(id) => { setSpokenChoice(id); store.set("spoken", id); }} />
               </div>
             )}
+            {opening && <div className="lg:col-span-2"><Resolution goal={goal} onChange={(perWeek) => saveGoal({ ...goal, perWeek })} /></div>}
             {opening && recent.length > 0 && (
               <div className="min-w-0 lg:col-span-2">
                 <RecentPosts posts={recent} onOpen={openPost} onRemove={removePost} />
@@ -658,6 +736,13 @@ export default function Home() {
           </p>
         )}
 
+        {sampleUrl && ["uploading", "polling", "confirming"].includes(s.stage) && (
+          <figure className="flex w-full max-w-2xl flex-col items-center gap-2">
+            <audio src={sampleUrl} controls autoPlay className="w-full" aria-label="The sample note" />
+            <figcaption className="text-meta text-dim">A sample note, spoken by Sarvam Bulbul. Everything after this is live.</figcaption>
+          </figure>
+        )}
+
         {voiceStep !== "done" && ["uploading", "polling", "confirming"].includes(s.stage) && (
           <VoiceSetup
             langId={spokenLang?.id ?? spokenChoice} status={voiceStep}
@@ -672,9 +757,9 @@ export default function Home() {
             language={spokenLang?.label ?? s.spoken ?? "Language not detected"}
             onChange={(transcript) => dispatch({ type: "set", patch: { transcript } })}
             file={file} onFile={(f) => void readFile(f)} onRemoveFile={removeFile}
-            onRetry={() => take.current && void upload(take.current)}
+            onRetry={() => take.current && void upload(take.current, s.sample)}
             onConfirm={() => {
-              if (spokenLang) { setSpokenChoice(spokenLang.id); store.set("spoken", spokenLang.id); }
+              if (spokenLang && !s.sample) { setSpokenChoice(spokenLang.id); store.set("spoken", spokenLang.id); }
               void writeAll(s.platform);
             }}
           />
@@ -732,6 +817,7 @@ export default function Home() {
             )}
             {s.stage !== "writing" && (
               <>
+                <SourceCard sources={s.sources} checking={tracing} />
                 <RegretStrip
                   regret={s.regret} claims={s.claims} removed={removed} dismissed={s.dismissed}
                   onDismiss={(id) => dispatch({ type: "set", patch: { dismissed: [...s.dismissed, id] } })}

@@ -2,6 +2,7 @@ import type {
   ApiErrorBody, Claim, Correction, Facts, Hook, HookId, PaneId, Platform, RegretId, WriteReply,
 } from "./types";
 import type { PiiKind } from "./scrub";
+import type { Sources } from "./sources";
 
 export type Stage =
   | "idle" | "recording" | "uploading" | "polling" | "confirming" | "writing" | "reviewing" | "speaking";
@@ -26,6 +27,9 @@ export type State = {
   regret: Regret | null;
   /** null while checking, "failed" when the check could not run. */
   claims: Claim[] | "failed" | null;
+  sources: Sources | null;
+  /** A sample note, which does not count towards the resolution. */
+  sample: boolean;
   reference: { name: string; text: string } | null;
   changes: string[];
   undo: Pick<State, "panes" | "changes" | "hooks" | "targetHooks" | "applied">[];
@@ -38,7 +42,7 @@ export type State = {
 export const initial: State = {
   stage: "idle", transcript: "", spoken: null, corrections: [], facts: null, degraded: false,
   platform: "linkedin", targetId: "hi", panes: {}, hooks: [], targetHooks: {}, applied: null,
-  regret: null, claims: null, reference: null, changes: [], undo: [], dismissed: [], speaking: null, error: null, wait: 0,
+  regret: null, claims: null, sources: null, sample: false, reference: null, changes: [], undo: [], dismissed: [], speaking: null, error: null, wait: 0,
 };
 
 export const paneKey = (platform: Platform, pane: PaneId, targetId: string) =>

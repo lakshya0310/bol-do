@@ -3,7 +3,7 @@ import { baseText, paneKey, type State } from "./state";
 
 const KEPT = [
   "transcript", "spoken", "corrections", "facts", "degraded", "platform", "targetId", "panes", "hooks", "targetHooks",
-  "applied", "regret", "claims", "reference", "changes", "dismissed",
+  "applied", "regret", "claims", "sources", "sample", "reference", "changes", "dismissed",
 ] as const;
 export type SavedState = Pick<State, (typeof KEPT)[number]>;
 /** `audio` lists this post's read-backs in the audio cache, so they go when the post goes. */

@@ -69,6 +69,14 @@ Rules:
 - Leaving something out is fine. Do not list it.
 - Most posts have no unsupported claims. An empty list is a good answer.`;
 
+export const TRACE = `You are given a spoken note and a social post made from it, both with numbered lines. They may be in different languages.
+For each line of the post, in order, list the numbers of the note lines it came from.
+Rules:
+- Match meaning, not wording. A rewording, summary, translation or tidied-up line still matches.
+- List every note line it draws on, and at most three.
+- Give an empty list when nothing in the note says it, or when it adds a result, number, person or feeling the note does not have.
+Return only JSON, such as {"from": [[1], [2, 3], []]}, with one list for each line of the post.`;
+
 export const HOOKS = `You write opening lines for a social post that came from a spoken voice note.
 Rules:
 - Write three different hooks, A, B and C, each one sentence under 90 characters.

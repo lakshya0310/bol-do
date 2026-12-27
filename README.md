@@ -1,10 +1,22 @@
 # Bol Do
 
-Talk for 90 seconds about something you did. Get a post you can publish, in your own voice.
+**Talk for 90 seconds about something you did. Get a post you can publish, where every line is something you really said.**
 
 **Live:** [bol-do-one.vercel.app](https://bol-do-one.vercel.app/) · **Demo video:** _coming 28 December_
 
-Writing about your own work feels like bragging, and doing it in three languages is a second job. Bol Do takes one voice note and returns your post in the language you spoke, in English, and in any of ten Indian languages. It ranks three opening lines, flags what you might regret or never said, and reads the post back in your cloned voice. Every step runs on Sarvam.
+**Try it in one minute, no microphone needed:** open the link, tap a sample note (हिन्दी, தமிழ் or English), then "Looks right, write it". The sample is a real audio file and takes the same path as your own voice.
+
+## Why it exists
+
+"Post more online" is an easy resolution to make and a hard one to keep. Writing about your own work feels like bragging, doing it in your own language and in English is a second job, and an AI writer makes you sound like someone else and invents things you never did.
+
+Talking is easy. So Bol Do starts from your voice and holds the AI to it:
+
+- **Your words, with proof.** Tap "Show where I said it" and each line of the post appears beside the sentence of your note it came from. Lines with no source are marked. The model answers with sentence numbers only, and code looks the words up, so it cannot make up a quote.
+- **Your language first.** You get the post in the language you spoke, in English, and in any of ten Indian languages. It can read each one back to you, in your own cloned voice if you want.
+- **Your resolution, kept.** Pick how many times a week you want to post. Bol Do counts the posts you send and the weeks in a row you made it.
+
+Nine Sarvam products do the work, and every AI call goes through Sarvam.
 
 ![The draft screen: three versions, ranked hooks and the regret check](docs/screenshots/3-draft.png)
 
@@ -16,9 +28,10 @@ Writing about your own work feels like bragging, and doing it in three languages
 4. **Read three versions**: your voice, English, and a third language from a list of ten. Switch between LinkedIn and X lengths.
 5. **Say a change.** "Make it shorter and leave out the name", in any language. Every version is rewritten, and you can undo it.
 6. **Pick a hook.** Each of three has a probability from Sarvam Prism. Tapping one puts it on top of every version. Ask for three new ones and the button tells you what that costs.
-7. **Check before posting.** Prism scores four questions about regret. A second model compares the post with your note and quotes anything you did not say. A plain regex pass removes phone numbers, emails, links, @handles and addresses. Nothing is blocked.
-8. **Hear it** in your cloned voice, then copy it or post it: LinkedIn and X open with the text already filled in. A long post can go to X as a numbered thread, split only at sentence ends.
-9. **Come back to it.** Your last ten posts stay in your browser, with their read-backs. Remove one and its audio goes too.
+7. **See where you said it.** Every line of the post beside your own words, and anything you said that was left out.
+8. **Check before posting.** Prism scores four questions about regret. A second model compares the post with your note and quotes anything you did not say. A plain regex pass removes phone numbers, emails, links, @handles and addresses. Nothing is blocked.
+9. **Hear it** in your cloned voice, then copy it or post it: LinkedIn and X open with the text already filled in. A long post can go to X as a numbered thread, split only at sentence ends.
+10. **Come back to it.** Your last ten posts stay in your browser, with their read-backs. Remove one and its audio goes too.
 
 | Open | Record |
 |---|---|
@@ -32,7 +45,7 @@ Writing about your own work feels like bragging, and doing it in three languages
 | Sarvam 105B | `POST /v2/chat/completions` | `sarvam-105b` | Three versions of the post, three hooks | ₹10 in, ₹25 out per 1M tokens |
 | Sarvam Prism | `POST /v2/systemone` | `sarvam-prism` | Ranks the hooks, scores the regret check, and picks which sentences stay when you ask for a shorter post | ₹4 per 1M input tokens |
 | Saaras | `POST /speech-to-text` | `saaras:v4`, translate mode | Hears a spoken change in any language and returns it in English | ₹0.49 per minute |
-| Token Factory | `POST /v2/chat/completions` | `deepseekv4.1-flash-1214` | Checks every version and hook against the note before you see it, so the writer does not mark its own work. Unsupported lines are rewritten or cut | ₹14 in, ₹55 out per 1M tokens |
+| Token Factory | `POST /v2/chat/completions` | `deepseekv4.1-flash-1214` | Finds the sentence of your note behind each line of the post, and checks every version and hook against the note before you see it, so the writer does not mark its own work. Unsupported lines are rewritten or cut | ₹14 in, ₹55 out per 1M tokens |
 | Document AI | `POST /doc-ai/v1/job/parse` | | Reads an attached photo or PDF | ₹0.50 per page |
 | Sarvam Translate | `POST /translate` | `sarvam-translate:v1` | Twelve more languages, text only | ₹2 per 1,000 characters |
 | Voice cloning | `POST /voices/create`, `/voices/clone` | | Reads posts back in your voice | ₹2 per 1,000 characters |
@@ -58,14 +71,14 @@ flowchart LR
   confirm --> write[105B: three versions]
   write --> hooks[105B: three hooks] --> rank[Prism: rank]
   write --> regret[Regex scrub, then Prism: regret]
-  write --> facts[Token Factory: was this said?]
+  write --> facts[Token Factory: was this said, and where?]
   change[Spoken change: Saaras] -.-> write
   write --> speak[Cloned voice or Bulbul]
 ```
 
 - **Why the job route.** A Dictate clip stops at 30 seconds and a voice note runs to 90. The app creates one job, then checks it every 5 seconds. Checking is free; creating a second job is not, so it never does that on its own.
 - **Why server-side.** Every Sarvam call is in a Next.js route handler, so the API key never reaches the browser. [lib/sarvam.ts](lib/sarvam.ts) is the only file that talks to Sarvam.
-- **Keeping it honest.** The prompt allows only facts from the note. Code then checks length, script and numbers. A number that is not in your note triggers one rewrite, and a warning if it survives.
+- **Keeping it honest.** The prompt allows only facts from the note. Code then checks length, script and numbers. A number that is not in your note triggers one rewrite, and a warning if it survives. Early versions added lessons nobody had said, in 9 of 18 test runs. After a second model began checking each version, it was 0 of 17.
 - **Saving credits.** Read-backs are cached in the browser, so replays are free. Changing the third language rewrites only that version.
 
 ## Run it
