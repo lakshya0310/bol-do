@@ -24,7 +24,7 @@ A box is ticked only when its "done when" was seen working.
 ## Day 4, 29 Dec: it ships
 
 - [ ] **Block A**: fixes from take 1, final takes, final README, submit by 13:00
-- [ ] **Block B**: translate for twelve more languages is done early. Hook refresh and the X thread splitter are done on 27 Dec, feedback form sent. Left: last ten sessions, share card
+- [ ] **Block B**: translate for twelve more languages is done early. Hook refresh, the X thread splitter and the last ten posts are done on 27 Dec, feedback form sent. Left: share card
 
 ## Added on 26 Dec, beyond the brief
 
@@ -32,7 +32,7 @@ A box is ticked only when its "done when" was seen working.
 - [x] Token Factory: fact check of the post against the note
 - [x] Saaras: "Say a change", with undo. "Make it shorter" is cut in code: Prism scores each sentence, because 105B hands the text back whole
 - [x] Document AI: photo or PDF for spelling and numbers
-- [x] Post on LinkedIn and X, with the right length for each. On phones LinkedIn goes through the share sheet (not yet seen on a real phone)
+- [x] Post on LinkedIn and X, with the right length for each. Both open on the developer's PC and X on their phone. On phones LinkedIn goes through the share sheet, which opens; not yet confirmed that LinkedIn fills in the text
 - [x] Louder look, asked for on 26 Dec: orange opening screen, language buttons in ten scripts, wide waveform, big hook scores
 - [x] Nothing you did not say: a second model checks every version, and the third one is written from the finished English. Short test notes went from 9 flagged versions in 18 runs to 0 in 17
 - [ ] **Block C**: phone check on mobile data, repo check, language evidence check

@@ -52,3 +52,10 @@ export async function cacheAudio(key: string, blob: Blob) {
     (await db()).transaction("audio", "readwrite").objectStore("audio").put(blob, key);
   } catch {}
 }
+export async function dropAudio(keys: string[]) {
+  if (!keys.length) return;
+  try {
+    const audio = (await db()).transaction("audio", "readwrite").objectStore("audio");
+    for (const key of keys) audio.delete(key);
+  } catch {}
+}

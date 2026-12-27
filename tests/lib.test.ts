@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { asksMore, cutClaims, cutShort, freshLines, leakedOrder, newNumbers, removedNames, saidSoFar, scriptShare, shortenTo, splitSentences, splitText, stillToDo, withoutShorten, xLength } from "../lib/check";
 import { realClaims } from "../lib/factcheck";
+import { isComplete, keep, parseSaved, snapshot, titleOf, type Saved } from "../lib/history";
 import { byDictCode, byId, EXTRA, LANGS, spoken, targetLabel } from "../lib/languages";
 import { scrub } from "../lib/scrub";
 import { composeUrl, needsShareSheet } from "../lib/share";
@@ -230,4 +231,34 @@ test("new hooks are pointed at the lines earlier hooks did not use", () => {
   assert.equal(lines.length, 3);
   assert.ok(!lines.some((l) => /nine seconds|three nights/.test(l)), lines.join(" | "));
   assert.equal(freshLines("Only one line here today.", []).length, 1);
+});
+
+test("saved posts: ten at most, opened as they were, and a broken list is ignored", () => {
+  const pane = (text: string) => ({ text, removed: [] });
+  const hook = { id: "A" as const, voice: "Hook", english: "Hook e", target: "Hook t", p: 0.5 };
+  const s = {
+    ...initial, stage: "speaking" as const, targetId: "ur", hooks: [hook], targetHooks: { "ur:A": "Hook t" }, applied: "A" as const,
+    panes: { "linkedin:voice": pane("Hook\n\nI fixed the bug."), "linkedin:english": pane("Hook e\n\nI fixed it."), "linkedin:target:ur": pane("Hook t\n\nx") },
+  };
+  const item = (id: string): Saved => ({ id, at: 1, hookCost: 0.02, audio: [], state: snapshot(s) });
+  let list: Saved[] = [];
+  for (let i = 0; i < 10; i++) list = keep(list, item(String(i))).list;
+  assert.equal(list[0].id, "9");
+  const same = keep(list, { ...item("4"), at: 2 });
+  assert.deepEqual(same.list.map((x) => x.id), list.map((x) => x.id));
+  const more = keep(list, item("new"));
+  assert.equal(more.list.length, 10);
+  assert.deepEqual(more.dropped.map((x) => x.id), ["0"]);
+
+  assert.equal(titleOf(list[0]), "I fixed the bug.");
+  const [back] = parseSaved(JSON.stringify(list));
+  const opened = reducer(initial, { type: "open", saved: back.state });
+  assert.equal(opened.stage, "reviewing");
+  assert.deepEqual(opened.panes, s.panes);
+  assert.equal(reducer(opened, { type: "hook", id: "A" }).panes["linkedin:voice"].text, "I fixed the bug.");
+  assert.equal(isComplete(back.state), false); // the checks had not finished
+  assert.equal(isComplete({ ...back.state, claims: [], regret: { answers: {} as never, found: [] } }), true);
+
+  assert.deepEqual(parseSaved("{not json"), []);
+  assert.equal(parseSaved(JSON.stringify([{ id: "x" }, null, list[0]])).length, 1);
 });

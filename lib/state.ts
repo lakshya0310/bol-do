@@ -58,6 +58,7 @@ export type Action =
   | { type: "edit"; key: string; text: string }
   | { type: "speaking"; pane: PaneId | null }
   | { type: "error"; error: ApiErrorBody | null; stage?: Stage }
+  | { type: "open"; saved: Partial<State> }
   | { type: "reset" };
 
 /** The hook text for one pane key, or "" when that pane has none. */
@@ -136,6 +137,8 @@ export function reducer(s: State, a: Action): State {
       return { ...s, speaking: a.pane, stage: a.pane ? "speaking" : s.stage === "speaking" ? "reviewing" : s.stage };
     case "error":
       return { ...s, error: a.error, wait: 0, stage: a.stage ?? s.stage };
+    case "open":
+      return { ...initial, ...a.saved, stage: "reviewing" };
     case "reset":
       return { ...initial, platform: s.platform, targetId: s.targetId };
   }

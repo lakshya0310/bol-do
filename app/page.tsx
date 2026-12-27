@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { cacheAudio, cachedAudio, toFile } from "@/lib/audio";
+import { cacheAudio, cachedAudio, dropAudio, toFile } from "@/lib/audio";
 import { api, ApiError, flag, post, store } from "@/lib/client";
 import { saidSoFar, xLength } from "@/lib/check";
 import { addUsage, fmt, rupees, STOP_TTS_AT, WARN_AT } from "@/lib/cost";
 import { sha256 } from "@/lib/hash";
+import { isComplete, keep, parseSaved, snapshot, type Saved } from "@/lib/history";
 import { byDictCode, byId, DEFAULT_TARGET, ENGLISH, extraById, LANGS, targetLabel } from "@/lib/languages";
 import { shrink } from "@/lib/photo";
 import { scrub } from "@/lib/scrub";
@@ -16,6 +17,7 @@ import { HookPicker } from "./components/HookPicker";
 import { LanguagePicker } from "./components/LanguagePicker";
 import { PostPane } from "./components/PostPane";
 import { Recorder } from "./components/Recorder";
+import { RecentPosts } from "./components/RecentPosts";
 import { RegretStrip } from "./components/RegretStrip";
 import { SayChange } from "./components/SayChange";
 import { PlatformIcon, Working } from "./components/icons";
@@ -59,19 +61,80 @@ export default function Home() {
   const claimCache = useRef(new Map<string, Claim[]>());
   const fileRun = useRef(0);
   const run = useRef(0); // a new session makes older replies stale
+  const [recent, setRecent] = useState<Saved[]>([]);
+  const session = useRef<Pick<Saved, "id" | "at" | "audio"> | null>(null); // the saved post on screen
   const latest = useRef(s);
   latest.current = s;
+  const latestCost = useRef(hookCost);
+  latestCost.current = hookCost;
 
   useEffect(() => {
     setUsage(JSON.parse(store.get("usage") ?? "{}"));
     setVoiceId(store.get("voice"));
     setSpokenChoice(store.get("spoken") ?? "auto");
     setCheap(flag("cheap") === "1");
+    setRecent(parseSaved(store.get("recent")));
     player.current = new Audio();
     const a = player.current;
     a.onended = () => dispatch({ type: "speaking", pane: null });
     return () => a.pause();
   }, []);
+
+  // Saved as it changes, so closing the tab never loses a post.
+  useEffect(() => {
+    if (s.stage !== "writing") savePost();
+  }, [s.stage, s.panes, s.hooks, s.applied, s.regret, s.claims, s.dismissed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function savePost() {
+    const st = latest.current;
+    if (!st.panes[paneKey(st.platform, "voice", st.targetId)]?.text.trim()) return;
+    session.current ??= { id: crypto.randomUUID(), at: Date.now(), audio: [] };
+    // Read storage first, so a second tab's posts are kept.
+    const { list, dropped } = keep(parseSaved(store.get("recent")), { ...session.current, hookCost: latestCost.current, state: snapshot(st) });
+    store.set("recent", JSON.stringify(list));
+    setRecent(list);
+    void dropAudio(unused(dropped, list));
+  }
+
+  /** Two posts can share a read-back, so only audio that no kept post uses is deleted. */
+  const unused = (gone: Saved[], kept: Saved[]) => gone.flatMap((p) => p.audio).filter((k) => !kept.some((p) => p.audio.includes(k)));
+
+  function openPost(p: Saved) {
+    startOver();
+    setStarted(true);
+    setVoiceStep("done");
+    session.current = { id: p.id, at: p.at, audio: p.audio };
+    setHookCost(p.hookCost);
+    if (p.state.reference) setFile({ name: p.state.reference.name, status: "done" });
+    dispatch({ type: "open", saved: p.state });
+    // One closed halfway is finished now. The timeout lets the opened post reach `latest` first.
+    if (!isComplete(p.state)) setTimeout(() => void writeAll(p.state.platform), 0);
+  }
+
+  function removePost(p: Saved) {
+    const list = parseSaved(store.get("recent")).filter((x) => x.id !== p.id);
+    store.set("recent", JSON.stringify(list));
+    setRecent(list);
+    void dropAudio(unused([p], list));
+  }
+
+  function startOver() {
+    stop();
+    setStarted(false);
+    run.current++;
+    session.current = null;
+    take.current = null;
+    jobId.current = null;
+    retry.current = undefined;
+    setNote("");
+    setHeard("");
+    setChanging("");
+    setRefreshing(false);
+    setThread(false);
+    seenHooks.current = [];
+    removeFile();
+    dispatch({ type: "reset" });
+  }
 
   const spend = useCallback((u?: Usage) => {
     if (!u) return;
@@ -427,10 +490,12 @@ export default function Home() {
     stop();
     setNote("");
     setLoadingPane(pane);
+    const current = session.current;
     try {
       const get = async (voice: string | null) => {
         const persona = langId === "en" ? ENGLISH.persona : byId(langId).persona;
         const key = await sha256(`${voice ?? persona}|${langId}|${text}|mp3`);
+        if (current && !current.audio.includes(key)) current.audio = [...current.audio, key];
         const hit = await cachedAudio(key);
         if (hit) return hit;
         if (rupees(JSON.parse(store.get("usage") ?? "{}")) >= STOP_TTS_AT && !override)
@@ -438,6 +503,7 @@ export default function Home() {
         const blob = await (await api("/api/speak", post({ text, langId, voiceId: voice }), onWait)).blob();
         spend(voice ? { cloneChars: text.length } : { ttsChars: text.length });
         void cacheAudio(key, blob);
+        if (current && current === session.current) savePost();
         return blob;
       };
       let blob: Blob;
@@ -557,7 +623,7 @@ export default function Home() {
           <div className={opening ? "grid w-full items-center gap-8 lg:grid-cols-[3fr_2fr]" : "contents"}>
             {opening && (
               <div className="text-center lg:text-left">
-                <h1 lang="hi" className="font-display text-[clamp(104px,19vw,264px)] font-extrabold leading-[0.95]">बोल दो</h1>
+                <h1 lang="hi" className="pt-[0.14em] font-display text-[clamp(104px,19vw,264px)] font-extrabold leading-[0.95]">बोल दो</h1>
                 <p className="mx-auto max-w-md text-lead font-semibold lg:mx-0">
                   Talk for about 90 seconds. What did you do today? Get a post in your own language, in your own voice.
                 </p>
@@ -573,6 +639,11 @@ export default function Home() {
             {opening && (
               <div className="lg:col-span-2">
                 <SpeakChips value={spokenChoice} onChange={(id) => { setSpokenChoice(id); store.set("spoken", id); }} />
+              </div>
+            )}
+            {opening && recent.length > 0 && (
+              <div className="min-w-0 lg:col-span-2">
+                <RecentPosts posts={recent} onOpen={openPost} onRemove={removePost} />
               </div>
             )}
           </div>
@@ -685,21 +756,7 @@ export default function Home() {
                   ))}
                   <button
                     className="btn btn-big grow md:grow-0"
-                    onClick={() => {
-                      stop();
-                      setStarted(false);
-                      run.current++;
-                      take.current = null;
-                      jobId.current = null;
-                      setNote("");
-                      setHeard("");
-                      setChanging("");
-                      setRefreshing(false);
-                      setThread(false);
-                      seenHooks.current = [];
-                      removeFile();
-                      dispatch({ type: "reset" });
-                    }}
+                    onClick={startOver}
                   >
                     Start another
                   </button>

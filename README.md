@@ -18,6 +18,7 @@ Writing about your own work feels like bragging, and doing it in three languages
 6. **Pick a hook.** Each of three has a probability from Sarvam Prism. Tapping one puts it on top of every version. Ask for three new ones and the button tells you what that costs.
 7. **Check before posting.** Prism scores four questions about regret. A second model compares the post with your note and quotes anything you did not say. A plain regex pass removes phone numbers, emails, links, @handles and addresses. Nothing is blocked.
 8. **Hear it** in your cloned voice, then copy it or post it: LinkedIn and X open with the text already filled in. A long post can go to X as a numbered thread, split only at sentence ends.
+9. **Come back to it.** Your last ten posts stay in your browser, with their read-backs. Remove one and its audio goes too.
 
 | Open | Record |
 |---|---|
@@ -106,7 +107,7 @@ Estimated from Sarvam's listed prices, before GST. The footer keeps a running to
 - The regret and fact checks are second opinions, not guarantees. Read the post before you publish it.
 - Read-back stops at 2,200 characters per version.
 - Your voice sample is stored on Sarvam as a cloned voice. The app has no button to delete it yet.
-- Drafts live in the open tab. Refreshing loses them.
+- Your last ten posts are kept in this browser only. They do not follow you to another device, and clearing site data removes them.
 - Not done, on purpose: accounts, a database, streaming speech, live dictation, document translation, payments, a mobile app, a Hindi interface, analytics, anything multi-user.
 
 ## Built during
