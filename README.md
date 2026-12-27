@@ -55,6 +55,8 @@ Ten Sarvam products do the work, and every AI call goes through Sarvam.
 | Voice cloning | `POST /voices/create`, `/voices/clone` | | Reads posts back in your voice | ₹2 per 1,000 characters |
 | Bulbul | `POST /text-to-speech` | `bulbul:v4-flash` | Reads posts back when there is no clone | ₹2 per 1,000 characters |
 
+Outside the app, [Sarvam Cowork](https://indus.sarvam.ai/indus) made the [six-slide project deck](docs/bol-do-deck.pdf) from this README. The app does not call Cowork, so it is not one of the ten above.
+
 ## The ten languages
 
 Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi and Odia. One table, [lib/languages.ts](lib/languages.ts), drives all of them.
