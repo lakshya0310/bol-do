@@ -96,7 +96,7 @@ Day 2 of Bol Do, done.
 
 Asking the model for "something different" got me the same three lines again. Pointing it at parts of the post it hadn't used fixed that.
 
-Tomorrow: my own voice, end to end.
+Tomorrow: the demo video.
 
 @SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
