@@ -5,6 +5,7 @@ import { realClaims } from "../lib/factcheck";
 import { isComplete, keep, parseSaved, snapshot, titleOf, type Saved } from "../lib/history";
 import { addPosted, parseGoal, progress, weekStart } from "../lib/goal";
 import { noteLines, postLines } from "../lib/sources";
+import { swapUntrue } from "../lib/hooks";
 import { byDictCode, byId, EXTRA, LANGS, spoken, targetLabel } from "../lib/languages";
 import { scrub } from "../lib/scrub";
 import { composeUrl, needsShareSheet } from "../lib/share";
@@ -285,4 +286,15 @@ test("source lines leave out hashtags and count spoken edits as the speaker's ow
   assert.deepEqual(postLines("I fixed it. It took a day.\n\n#buildinpublic #sarvam"), ["I fixed it.", "It took a day."]);
   assert.deepEqual(postLines("मैंने ठीक किया। #काम"), ["मैंने ठीक किया।"]);
   assert.deepEqual(noteLines("I fixed it. Then I slept.", ["say it took a day"]), ["I fixed it.", "Then I slept.", "You asked for: say it took a day"]);
+});
+
+test("a hook the speaker never said is swapped for a true one, never for a repeat", () => {
+  const h = (english: string) => ({ voice: english, english, target: english });
+  const three = { A: h("I found a bug."), B: h("It took weeks."), C: h("A second model checks it.") };
+  const spare = [h("i found a bug"), h("It added things I never said.")];
+  assert.equal(swapUntrue(three, ["B"], spare).B.english, "It added things I never said.");
+  assert.deepEqual(swapUntrue(three, [], spare), three);
+  assert.equal(swapUntrue(three, ["B"], []).B.english, "It took weeks.");
+  const both = swapUntrue(three, ["B", "C"], spare);
+  assert.equal([both.A, both.B, both.C].filter((x) => x.english === "It added things I never said.").length, 1);
 });

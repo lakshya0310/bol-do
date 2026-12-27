@@ -81,7 +81,7 @@ export const HOOKS = `You write opening lines for a social post that came from a
 Rules:
 - Write three different hooks, A, B and C, each one sentence under 90 characters.
 - Use only facts in the post. Never add a result, number, tool or claim that is not in it.
-- Each hook opens on a different moment the post states: what broke, what it took, what changed. Use fresh wording, not a line copied from the post.
+- Each hook opens on a different moment the post states: what happened, what was done about it, what changed. Use fresh wording, not a line copied from the post.
 - Say it was hard, slow, surprising or a lesson only if the post says so.
 - Do not repeat the first line of the post. The hook is placed above it.
 - Sound like the speaker. No clickbait, no em-dashes, no emoji, no hashtags.

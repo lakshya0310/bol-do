@@ -21,12 +21,27 @@ type HookRequest = {
   avoid?: string[]; // hooks already shown, in the speaker's language, when the speaker asks for new ones
 };
 
-export async function makeHooks(req: HookRequest, lastTry = false): Promise<{ hooks: Hook[]; usage: Usage }> {
+type Words = { voice: string; english: string; target: string };
+
+/** Swaps each untrue hook for a true one kept from the try before, as long as it is not there already. */
+export function swapUntrue(value: Record<HookId, Words>, untrue: HookId[], spare: Words[]): Record<HookId, Words> {
+  const out = { ...value };
+  for (const id of untrue) {
+    const used = HOOK_IDS.filter((k) => k !== id).map((k) => bare(out[k].english));
+    const found = spare.find((h) => !used.includes(bare(h.english)));
+    if (found) out[id] = found;
+  }
+  return out;
+}
+
+/** `spare` is only given on the last try: the true hooks of the first one. */
+export async function makeHooks(req: HookRequest, spare?: Words[]): Promise<{ hooks: Hook[]; usage: Usage }> {
   // 105B writes the ten languages. For a text-only one, the English hooks go through Translate.
   const extra = extraById(req.targetId);
   const target = byId(req.targetId);
   const keys = extra ? ["voice", "english"] : ["voice", "english", "target"];
-  type Out = Record<HookId, { voice: string; english: string; target: string }>;
+  const lastTry = spare !== undefined;
+  type Out = Record<HookId, Words>;
   const valid = (v: unknown): v is Out =>
     !!v && typeof v === "object" && HOOK_IDS.every((k) => hasStrings((v as Out)[k], keys));
 
@@ -37,7 +52,17 @@ export async function makeHooks(req: HookRequest, lastTry = false): Promise<{ ho
   const badTarget = (h: Out[HookId]) => !extra && (mixesScripts(h.target, target) || scriptShare(h.target, target) < 0.4);
   const wrongScript = (v: Out) => HOOK_IDS.find((k) => badVoice(v[k]) || badTarget(v[k]));
   let checking: Usage = {};
-  const { value, usage } = await chatJson(
+  // A hook sits on top of the post, so it has to be as true as the post.
+  let checked: Out | null = null;
+  let untrue: HookId[] = [];
+  const factCheck = async (v: Out) => {
+    const claims = await checkFacts(req.post, HOOK_IDS.map((k) => v[k].english).join("\n"))
+      .then((r) => { checking = addUsage(checking, r.usage); return r.claims; }, () => []);
+    checked = v;
+    untrue = HOOK_IDS.filter((k) => claims.some((c) => v[k].english.includes(c.quote) || c.quote.includes(v[k].english.trim())));
+    return claims;
+  };
+  const reply = await chatJson(
     HOOKS,
     `Post:
 """
@@ -62,12 +87,15 @@ Write the three hooks now.`,
       if (again) return `Hook ${again} has been used before. Say this line in other words: "${fresh[HOOK_IDS.indexOf(again)] ?? req.post.slice(0, 200)}"`;
       const twin = HOOK_IDS.find((_, i) => plain.indexOf(plain[i]) !== i);
       if (twin) return `Hook ${twin} repeats another hook. Open it on a different fact from the post.`;
-      // A hook sits on top of the post, so it has to be as true as the post.
-      const claims = await checkFacts(req.post, HOOK_IDS.map((k) => v[k].english).join("\n"))
-        .then((r) => { checking = addUsage(checking, r.usage); return r.claims; }, () => []);
+      const claims = await factCheck(v);
       return claims.length ? `The post does not say this: ${claims.map((c) => `"${c.quote}"`).join(", ")}. Rewrite those hooks with only what the post says.` : null;
     },
   );
+
+  const { usage } = reply;
+  // The last answer can fail an earlier rule and never reach the fact check.
+  if (checked !== reply.value) await factCheck(reply.value);
+  const value = spare ? swapUntrue(reply.value, untrue, spare) : reply.value;
 
   // A hook goes straight onto the post, so one in the wrong language is never shown.
   if (wrongScript(value) && lastTry) {
@@ -81,8 +109,9 @@ Write the three hooks now.`,
       };
       return [own && badVoice(h) ? mend("voice", own.id) : null, badTarget(h) ? mend("target", target.id) : null];
     }));
-  } else if (wrongScript(value)) {
-    const again = await makeHooks(req, true);
+  } else if (!lastTry && (wrongScript(value) || untrue.length)) {
+    // Same for one the speaker never said: write three more, and keep the true ones in hand.
+    const again = await makeHooks(req, HOOK_IDS.filter((k) => !untrue.includes(k) && !badVoice(value[k]) && !badTarget(value[k])).map((k) => value[k]));
     return { ...again, usage: addUsage(addUsage(usage, checking), again.usage) };
   }
 
