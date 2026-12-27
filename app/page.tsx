@@ -699,7 +699,7 @@ export default function Home() {
           <div className={opening ? "grid w-full items-center gap-8 lg:grid-cols-[3fr_2fr]" : "contents"}>
             {opening && (
               <div className="text-center lg:text-left">
-                <h1 lang="hi" className="pt-[0.14em] font-display text-[clamp(104px,19vw,264px)] font-extrabold leading-[0.95]">बोल दो</h1>
+                <h1 lang="hi" className="whitespace-nowrap pt-[0.14em] font-display text-[clamp(96px,17.4vw,240px)] font-extrabold leading-[0.95]">बोल दो</h1>
                 <p className="mx-auto max-w-md text-lead font-semibold lg:mx-0">
                   Talk for about 90 seconds about your day. Get a post in your own language, where every line is something you really said.
                 </p>
