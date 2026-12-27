@@ -1,19 +1,19 @@
 import { splitText } from "./check";
-import { extraById } from "./languages";
+import { extraById, LANGS } from "./languages";
 import { badRequest, sarvamJson } from "./sarvam";
 import { HOOK_IDS, type HookId, type Usage } from "./types";
 
-/** English to one of the text-only languages. sarvam-translate:v1 takes 2,000 characters at a time. */
+/** English to any of the 22 languages. sarvam-translate:v1 takes 2,000 characters at a time. */
 export async function translate(text: string, langId: string): Promise<{ text: string; usage: Usage }> {
-  const lang = extraById(langId);
-  if (!lang) throw badRequest("Unknown language.");
+  const code = extraById(langId)?.code ?? LANGS.find((l) => l.id === langId)?.tts;
+  if (!code) throw badRequest("Unknown language.");
   // Paragraph by paragraph, so the post keeps its shape.
   const out: string[] = [];
   let translateChars = 0;
   for (const block of splitBlocks(text)) {
     const r = await sarvamJson<{ translated_text: string }>(
       "/translate",
-      { input: block, source_language_code: "en-IN", target_language_code: lang.code, model: "sarvam-translate:v1", mode: "formal" },
+      { input: block, source_language_code: "en-IN", target_language_code: code, model: "sarvam-translate:v1", mode: "formal" },
       30_000,
     );
     translateChars += block.length;

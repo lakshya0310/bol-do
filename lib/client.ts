@@ -38,6 +38,11 @@ export async function api(
       if (res.ok) return res;
       info = (await res.json().catch(() => null))?.error ?? { status: res.status, code: "http_error", message: res.statusText };
     }
+    // A passing fault upstream gets one more go. Recordings are left alone, since each upload is a new billed job.
+    if (info!.status >= 500 && attempt === 0 && typeof init.body === "string") {
+      await sleep(700);
+      continue;
+    }
     if (info!.status !== 429 || attempt >= 2) throw new ApiError(info!);
     for (let s = Math.ceil(info!.retryAfter ?? 4); s > 0; s--) {
       onWait(s);

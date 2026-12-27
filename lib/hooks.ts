@@ -4,9 +4,9 @@ import { addUsage } from "./cost";
 import { checkFacts } from "./factcheck";
 import { byDictCode, byId, ENGLISH, extraById } from "./languages";
 import { HOOK_QUESTION, HOOKS, REGRET_QUESTIONS } from "./prompts";
-import { SarvamError, sarvamJson } from "./sarvam";
+import { sarvamJson } from "./sarvam";
 import { platformName } from "./share";
-import { translateHooks } from "./translate";
+import { translate, translateHooks } from "./translate";
 import { HOOK_IDS, type Hook, type HookId, type Platform, type RegretId, type RegretReply, type Usage } from "./types";
 
 const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -33,12 +33,9 @@ export async function makeHooks(req: HookRequest, lastTry = false): Promise<{ ho
   const own = byDictCode(req.spoken);
   // The old hooks are not shown to the model: it copies whatever it is told to avoid.
   const fresh = req.avoid?.length ? freshLines(req.post, req.avoid) : [];
-  const wrongScript = (v: Out) =>
-    HOOK_IDS.find(
-      (k) =>
-        (own && (mixesScripts(v[k].voice, own) || (own.id !== "en" && scriptShare(v[k].voice, own) < 0.3))) ||
-        (!extra && (mixesScripts(v[k].target, target) || scriptShare(v[k].target, target) < 0.4)),
-    );
+  const badVoice = (h: Out[HookId]) => Boolean(own && (mixesScripts(h.voice, own) || (own.id !== "en" && scriptShare(h.voice, own) < 0.3)));
+  const badTarget = (h: Out[HookId]) => !extra && (mixesScripts(h.target, target) || scriptShare(h.target, target) < 0.4);
+  const wrongScript = (v: Out) => HOOK_IDS.find((k) => badVoice(v[k]) || badTarget(v[k]));
   let checking: Usage = {};
   const { value, usage } = await chatJson(
     HOOKS,
@@ -73,8 +70,18 @@ Write the three hooks now.`,
   );
 
   // A hook goes straight onto the post, so one in the wrong language is never shown.
-  if (wrongScript(value)) {
-    if (lastTry) throw new SarvamError(502, "bad_model_output", "The hooks came back in the wrong language.");
+  if (wrongScript(value) && lastTry) {
+    // Asking a third time rarely helps, so the wrong lines are translated from their English instead.
+    await Promise.all(HOOK_IDS.flatMap((k) => {
+      const h = value[k];
+      const mend = async (part: "voice" | "target", langId: string) => {
+        const r = langId === "en" ? { text: h.english, usage: {} } : await translate(h.english, langId);
+        h[part] = r.text;
+        checking = addUsage(checking, r.usage);
+      };
+      return [own && badVoice(h) ? mend("voice", own.id) : null, badTarget(h) ? mend("target", target.id) : null];
+    }));
+  } else if (wrongScript(value)) {
     const again = await makeHooks(req, true);
     return { ...again, usage: addUsage(addUsage(usage, checking), again.usage) };
   }
