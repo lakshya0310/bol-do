@@ -53,7 +53,7 @@ export function ThreadCard({ versions, open, onOpen }: {
                     {copied === part ? "Copied" : "Copy"}
                   </button>
                   {i === 0 && (
-                    <button className="btn btn-main" onClick={() => window.open(composeUrl("x", part), "_blank", "noopener")}>Open on X</button>
+                    <a className="btn btn-main" href={composeUrl("x", part)} target="_blank" rel="noopener">Open on X</a>
                   )}
                 </div>
               </li>

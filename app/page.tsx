@@ -513,18 +513,21 @@ export default function Home() {
     );
   };
 
-  async function share(platform: Platform) {
-    // Each site gets the version written for it, and it is shown before it can be posted.
-    if (platform !== s.platform) {
-      stop();
-      setNote(`This is the ${platformName(platform)} version. Read it, then tap Post on ${platformName(platform)}.`);
-      await writeAll(platform);
-      return;
-    }
+  /** Each site gets the version written for it, and it is shown before it can be posted. */
+  async function switchTo(platform: Platform) {
+    stop();
+    setNote(`This is the ${platformName(platform)} version. Read it, then tap Post on ${platformName(platform)}.`);
+    await writeAll(platform);
+  }
+
+  /** Runs on a real link, which opens the site by itself. Browsers that block script-opened tabs still allow it. */
+  async function share(platform: Platform, e: React.MouseEvent) {
     const text = paneOf("voice")?.text ?? "";
-    // No waiting before the share or the new tab: browsers only allow them straight after a tap.
+    // No waiting before the share: browsers only allow it straight after a tap.
     const copied = navigator.clipboard?.writeText(text).then(() => true, () => false);
-    if (needsShareSheet(platform, matchMedia("(pointer: coarse)").matches, Boolean(navigator.share))) {
+    const phone = matchMedia("(pointer: coarse)").matches && !/Windows/.test(navigator.userAgent);
+    if (needsShareSheet(platform, phone, Boolean(navigator.share))) {
+      e.preventDefault();
       setNote("Pick LinkedIn in the list. The post is copied too, in case the box opens empty.");
       try {
         await navigator.share({ text });
@@ -532,9 +535,10 @@ export default function Home() {
       } catch (e) {
         if ((e as Error).name === "AbortError") return setNote(""); // closed without choosing
       }
+      window.open(composeUrl(platform, text), "_blank", "noopener");
     }
-    window.open(composeUrl(platform, text), "_blank", "noopener");
-    setNote((await copied) ? `Copied too, in case ${platformName(platform)} opens an empty box.` : "");
+    const site = platform === "x" ? "x.com" : "linkedin.com";
+    setNote((await copied) ? `The post is copied too. If the box is empty or no tab opened, go to ${site} and paste it.` : "");
   }
 
   return (
@@ -662,11 +666,19 @@ export default function Home() {
                   onDismiss={(id) => dispatch({ type: "set", patch: { dismissed: [...s.dismissed, id] } })}
                 />
                 <div className="flex flex-wrap items-center gap-3">
-                  {(["linkedin", "x"] as Platform[]).map((p) => (
+                  {(["linkedin", "x"] as Platform[]).map((p) => p === s.platform && paneOf("voice") ? (
+                    <a
+                      key={p} className="btn btn-big btn-main grow md:grow-0" target="_blank" rel="noopener"
+                      href={composeUrl(p, paneOf("voice")?.text ?? "")}
+                      onClick={(e) => void share(p, e)}
+                    >
+                      <PlatformIcon p={p} />{`Post on ${platformName(p)}`}
+                    </a>
+                  ) : (
                     <button
-                      key={p} className={`btn btn-big grow md:grow-0 ${p === s.platform ? "btn-main" : ""}`}
-                      disabled={!paneOf("voice") || (p !== s.platform && (broke || changing !== ""))}
-                      onClick={() => void share(p)}
+                      key={p} className="btn btn-big grow md:grow-0"
+                      disabled={!paneOf("voice") || broke || changing !== ""}
+                      onClick={() => void switchTo(p)}
                     >
                       <PlatformIcon p={p} />{`Post on ${platformName(p)}`}
                     </button>
