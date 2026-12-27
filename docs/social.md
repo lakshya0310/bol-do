@@ -73,9 +73,9 @@ https://bol-do-one.vercel.app/
 ```
 Which opening line should your post start with?
 
-Bol Do writes three, and Sarvam Prism gives each one a probability instead of a vibe.
+Bol Do writes three, and Sarvam Prism scores each one.
 
-Don't like them? Get three new ones for about ₹0.02.
+While I filmed my demo, one claimed something I never said. Now a line like that gets swapped for a true one.
 
 @SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
@@ -89,7 +89,7 @@ https://bol-do-one.vercel.app/
 
 @SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
-5. (23:00, with a 15-second screen recording)
+5. (23:00, with `5-sample-notes.png`)
 ```
 Day 2 of Bol Do, done.
 
