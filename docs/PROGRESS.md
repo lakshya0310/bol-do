@@ -38,6 +38,7 @@ A box is ticked only when its "done when" was seen working.
 - [x] Sample notes in three languages, so the whole journey works without a microphone (27 Dec)
 - [x] "Where I said it": each line of the post beside the sentence of the note it came from (27 Dec)
 - [x] Resolution tracker: posts a week, and weeks in a row (27 Dec)
+- [x] Launch film, 52 seconds, cut from captures of the real app (27 Dec)
 - [ ] **Block C**: phone check on mobile data, repo check, language evidence check
 
 ## Where the live API differs from the brief

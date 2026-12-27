@@ -2,7 +2,9 @@
 
 **Talk for 90 seconds about something you did. Get a post you can publish, where every line is something you really said.**
 
-**Live:** [bol-do-one.vercel.app](https://bol-do-one.vercel.app/) · **Demo video:** _coming 28 December_
+**Live:** [bol-do-one.vercel.app](https://bol-do-one.vercel.app/) · **Demo video (52 s):** [watch](https://bol-do-one.vercel.app/demo.mp4)
+
+[![Watch the film](docs/screenshots/film.jpg)](https://bol-do-one.vercel.app/demo.mp4)
 
 **Try it in one minute, no microphone needed:** open the link, tap a sample note (हिन्दी, தமிழ் or English), then "Looks right, write it". The sample is a real audio file and takes the same path as your own voice.
 
@@ -18,7 +20,7 @@ Talking is easy. So Bol Do starts from your voice and holds the AI to it:
 
 Nine Sarvam products do the work, and every AI call goes through Sarvam.
 
-![The draft screen: three versions, ranked hooks and the regret check](docs/screenshots/3-draft.png)
+![The draft screen: three versions, ranked hooks, and each line beside the sentence it came from](docs/screenshots/3-draft.png)
 
 ## What it does
 

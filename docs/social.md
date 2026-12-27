@@ -58,14 +58,13 @@ Now a second model checks every version against my note. Next 17 runs: 0.
 
 @SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
-2. (12:30, with `2-home.png`)
+2. (12:30, with the launch film `video/film/bol-do-launch.mp4`)
 ```
-One screen, ten Indian languages.
+AI writes your post. It also makes things up.
 
-Dictate hears which one you speak. Sarvam 105B writes in it. Bulbul reads it back.
+So I built Bol Do. You talk, it writes, and every line sits next to the sentence where you said it. Made-up line? Caught.
 
-My test script ran all ten, and the sample posts and audio are in the repo.
-
+10 Indian languages. Sound on 🔊
 https://bol-do-one.vercel.app/
 
 @SarvamAI @SarvamForDevs #SarvamYearEndHackathon
@@ -94,9 +93,9 @@ https://bol-do-one.vercel.app/
 ```
 Day 2 of Bol Do, done.
 
-Asking the model for "something different" got me the same three lines again. Pointing it at parts of the post it hadn't used fixed that.
+No mic? You can now try it with a sample note in Hindi, Tamil or English. And it counts your posts each week, because "post more online" is an easy resolution to break.
 
-Tomorrow: the demo video.
+https://bol-do-one.vercel.app/
 
 @SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
