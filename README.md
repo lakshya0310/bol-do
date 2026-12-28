@@ -125,7 +125,7 @@ Estimated from Sarvam's listed prices, before GST. The footer keeps a running to
 - It does not post for you, and it does not add facts you did not say.
 - The regret and fact checks are second opinions, not guarantees. Read the post before you publish it.
 - Read-back stops at 2,200 characters per version.
-- Your voice sample is stored on Sarvam as a cloned voice until you tap "Delete my voice". That removes it from Sarvam's voice library and makes this browser forget its id. In my test, Sarvam still accepted the old id for at least a minute afterwards.
+- Your voice sample is stored on Sarvam as a cloned voice until you tap "Delete my voice". That removes it from Sarvam's voice library and makes this browser forget its id. In my test, Sarvam still accepted the old id a minute later and refused it after five.
 - Your last ten posts are kept in this browser only. They do not follow you to another device, and clearing site data removes them.
 - Not done, on purpose: accounts, a database, streaming speech, live dictation, document translation, payments, a mobile app, a Hindi interface, analytics, anything multi-user.
 

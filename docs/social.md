@@ -147,7 +147,7 @@ https://github.com/lakshya0310/bol-do/tree/main/docs/languages
 ```
 Day 3 of Bol Do, done.
 
-Today it learned to interview you, stopped guessing "he", and got a delete button for your voice.
+It can interview you when you're stuck. It stopped guessing "he". And you can delete your cloned voice.
 
 Tomorrow I submit. What should I fix first? Try it and tell me 👇
 https://bol-do-one.vercel.app/
