@@ -21,6 +21,7 @@ Rules:
 - LinkedIn: up to 220 words, short paragraphs, no bullet list unless the note was a list.
 - X: under 280 characters per part.
 - English version: plain English, same facts, same order.
+- Do not guess whether a person is a man or a woman. Words like "वो", "उन्होंने" or a name do not say it, and neither does a polite "थे". Write the name again, or "they". Use "he" or "she" only if the note says so, as with "भाई", "बहन" or a verb like "रही थी" about that person. A thing or an app is "it".
 - Target version: written in <script> script, not romanised, same facts, natural for a native speaker, not a literal translation.
 - Return only JSON: {"voice": string, "english": string, "target": string}`;
 
