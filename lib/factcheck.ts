@@ -1,5 +1,6 @@
 import { chatJson } from "./chat";
-import { FACT_CHECK } from "./prompts";
+import { FACT_CHECK, GENDER_QUESTION } from "./prompts";
+import { sarvamJson } from "./sarvam";
 import type { Claim, Usage } from "./types";
 
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -38,4 +39,15 @@ export async function checkFacts(source: string, post: string): Promise<{ claims
     claims: realClaims(value.unsupported, post),
     usage: { factoryIn: (usage.chatIn ?? 0) + (usage.chatCached ?? 0), factoryOut: usage.chatOut },
   };
+}
+
+/** Whether the note itself shows that someone is a man or a woman, by a family word or by grammar. */
+export async function showsGender(note: string, who: "he" | "she"): Promise<{ shown: boolean; usage: Usage }> {
+  const r = await sarvamJson<{ answers: { how: { probabilities: Record<string, number> } }; usage: { input_tokens: number } }>(
+    "/v2/systemone",
+    { model: "sarvam-prism", state: `The note:\n${note}`, questions: { how: GENDER_QUESTION(who) } },
+    15_000,
+  );
+  const p = r.answers.how.probabilities;
+  return { shown: (p.family ?? 0) + (p.grammar ?? 0) >= 0.7, usage: { prismIn: r.usage.input_tokens } };
 }

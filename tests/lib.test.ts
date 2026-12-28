@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asksMore, cutClaims, cutShort, freshLines, leakedOrder, newNumbers, removedNames, saidSoFar, scriptShare, shortenTo, splitSentences, splitText, stillToDo, withoutShorten, xLength } from "../lib/check";
+import { asksMore, cutClaims, cutShort, freshLines, guessedGender, leakedOrder, newNumbers, removedNames, saidSoFar, scriptShare, shortenTo, splitSentences, splitText, stillToDo, withoutShorten, xLength } from "../lib/check";
 import { realClaims } from "../lib/factcheck";
 import { isComplete, keep, parseSaved, snapshot, titleOf, type Saved } from "../lib/history";
 import { addPosted, parseGoal, progress, weekStart } from "../lib/goal";
@@ -13,6 +13,13 @@ import { composeUrl, needsShareSheet } from "../lib/share";
 import { choose, cut, fit } from "../lib/shorten";
 import { splitThread } from "../lib/thread";
 import { baseText, initial, reducer } from "../lib/state";
+
+test("a he or she nobody said is questioned, one the speaker said is not", () => {
+  assert.deepEqual(guessedGender("Kiran did a review. He was careful with his notes.", "Kiran ने review किया। वो ध्यान से देख रहे थे।"), ["he", "his"]);
+  assert.deepEqual(guessedGender("She fixed it.", "My friend fixed it, he is good."), ["she"]);
+  assert.deepEqual(guessedGender("He fixed it with his laptop.", "My friend fixed it, he is good."), []);
+  assert.deepEqual(guessedGender("They fixed the theme. There it was.", "वो ठीक हो गया"), []);
+});
 
 test("scrub removes each kind of PII", () => {
   const cases: [string, string][] = [

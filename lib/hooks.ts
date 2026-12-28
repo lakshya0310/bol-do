@@ -1,13 +1,13 @@
 import { chatJson, hasStrings, objectOf } from "./chat";
-import { freshLines, mixesScripts, scriptShare } from "./check";
+import { freshLines, guessedGender, mixesScripts, scriptShare } from "./check";
 import { addUsage } from "./cost";
-import { checkFacts } from "./factcheck";
+import { checkFacts, showsGender } from "./factcheck";
 import { byDictCode, byId, ENGLISH, extraById } from "./languages";
 import { HOOK_QUESTION, HOOKS, REGRET_QUESTIONS } from "./prompts";
 import { sarvamJson } from "./sarvam";
 import { platformName } from "./share";
 import { translate, translateHooks } from "./translate";
-import { HOOK_IDS, type Hook, type HookId, type Platform, type RegretId, type RegretReply, type Usage } from "./types";
+import { type Claim, HOOK_IDS, type Hook, type HookId, type Platform, type RegretId, type RegretReply, type Usage } from "./types";
 
 const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
@@ -55,9 +55,21 @@ export async function makeHooks(req: HookRequest, spare?: Words[]): Promise<{ ho
   // A hook sits on top of the post, so it has to be as true as the post.
   let checked: Out | null = null;
   let untrue: HookId[] = [];
+  // "वो" says neither he nor she, so an English hook that picks one says something the speaker did not.
+  const guessed = async (v: Out, who: "he" | "she"): Promise<Claim[]> => {
+    const lines = HOOK_IDS.map((k) => v[k].english).filter((h) => guessedGender(h, req.post).some((w) => /^(she|her)/.test(w) === (who === "she")));
+    if (!lines.length) return [];
+    const r = await showsGender(req.post, who).catch(() => null);
+    checking = addUsage(checking, r?.usage ?? {});
+    return !r || r.shown ? [] : lines.map((quote) => ({ quote, why: `It says "${who}", and you did not.` }));
+  };
   const factCheck = async (v: Out) => {
-    const claims = await checkFacts(req.post, HOOK_IDS.map((k) => v[k].english).join("\n"))
-      .then((r) => { checking = addUsage(checking, r.usage); return r.claims; }, () => []);
+    const [facts, he, she] = await Promise.all([
+      checkFacts(req.post, HOOK_IDS.map((k) => v[k].english).join("\n")).then((r) => { checking = addUsage(checking, r.usage); return r.claims; }, () => []),
+      guessed(v, "he"),
+      guessed(v, "she"),
+    ]);
+    const claims = [...facts, ...he, ...she];
     checked = v;
     untrue = HOOK_IDS.filter((k) => claims.some((c) => v[k].english.includes(c.quote) || c.quote.includes(v[k].english.trim())));
     return claims;

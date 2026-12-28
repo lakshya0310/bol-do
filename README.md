@@ -84,7 +84,7 @@ flowchart LR
 
 - **Why the job route.** A Dictate clip stops at 30 seconds and a voice note runs to 90. The app creates one job, then checks it every 5 seconds. Checking is free; creating a second job is not, so it never does that on its own.
 - **Why server-side.** Every Sarvam call is in a Next.js route handler, so the API key never reaches the browser. [lib/sarvam.ts](lib/sarvam.ts) is the only file that talks to Sarvam.
-- **Keeping it honest.** The prompt allows only facts from the note. Code then checks length, script and numbers. A number that is not in your note triggers one rewrite, and a warning if it survives. A friend is "they" in English unless you said otherwise: Hindi's "वो" does not say he or she, and the model used to guess "he" in 12 of 12 test runs. Early versions added lessons nobody had said, in 9 of 18 test runs. After a second model began checking each version, it was 0 of 17.
+- **Keeping it honest.** The prompt allows only facts from the note. Code then checks length, script and numbers. A number that is not in your note triggers one rewrite, and a warning if it survives. A friend is "they" in English unless you said otherwise: Hindi's "वो" does not say he or she, and the model guessed "he" in 12 of 12 test runs. Now Prism looks for what shows it, such as "बहन" or "रही थी", and a guess is sent back: 0 of 36. Early versions added lessons nobody had said, in 9 of 18 test runs. After a second model began checking each version, it was 0 of 17.
 - **Saving credits.** Read-backs are cached in the browser, so replays are free. Changing the third language rewrites only that version.
 
 ## Run it

@@ -41,7 +41,7 @@ A box is ticked only when its "done when" was seen working.
 - [x] Voice Agents: a live interview for anyone stuck at the blank microphone. Only the answers become the note (27 Dec)
 - [x] Launch film, 52 seconds, cut from captures of the real app (27 Dec)
 - [x] Voice controls on the draft: add your voice after skipping, record it again, delete it (28 Dec)
-- [x] English no longer guesses "he" for a friend or teammate: 12 of 12 test posts before, 0 of 12 after (28 Dec)
+- [x] English no longer guesses "he" for a friend or teammate: 12 of 12 test posts before, 0 of 36 after, and a sister is still "she" (28 Dec)
 - [ ] **Block C**: phone check on mobile data, repo check, language evidence check
 
 ## Where the live API differs from the brief

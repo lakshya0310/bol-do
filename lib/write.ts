@@ -1,8 +1,8 @@
 import { chatJson, hasStrings, objectOf } from "./chat";
-import { asksMore, cutClaims, cutShort, leakedOrder, mixesScripts, newNumbers, removedNames, saidSoFar, scriptShare, shortenTo, splitSentences, stillToDo, tooLong, withoutShorten } from "./check";
+import { asksMore, cutClaims, cutShort, guessedGender, leakedOrder, mixesScripts, newNumbers, removedNames, saidSoFar, scriptShare, shortenTo, splitSentences, stillToDo, tooLong, withoutShorten } from "./check";
 import { addUsage } from "./cost";
 import { byDictCode, byId, ENGLISH } from "./languages";
-import { checkFacts } from "./factcheck";
+import { checkFacts, showsGender } from "./factcheck";
 import { EDIT, FOLLOW, LENGTH_RULE, REFERENCE_RULE, SHAPE, VOICE_MATCH } from "./prompts";
 import { fitPosts, shortenPosts } from "./shorten";
 import { postLines, trace } from "./sources";
@@ -121,6 +121,16 @@ Write the post now. Return JSON with only these keys: ${keys.join(", ")}. Give e
   };
   const thin = (post: string) => Boolean(follow) && req.platform === "linkedin" && postLines(post).length < postLines(req.english!).length * 0.7;
 
+  // If Prism is down, the writer's word stands: a guess is better than no post.
+  const shown = new Map<string, Promise<boolean>>();
+  const genderShown = (who: "he" | "she") => {
+    if (!shown.has(who))
+      shown.set(who, showsGender(said, who).then((r) => {
+        checking = addUsage(checking, r.usage);
+        return r.shown;
+      }).catch(() => true));
+    return shown.get(who)!;
+  };
   const { value, usage } = await chatJson(VOICE_MATCH, user, schema, valid, async (v) => {
     const r = romanised(v);
     if (r) return `"${r}" is romanised. Write in ${langOf[r]!.script} script only.`;
@@ -145,6 +155,12 @@ Write the post now. Return JSON with only these keys: ${keys.join(", ")}. Give e
     const claims = (await Promise.all(panes.map((p) => unsaid(text(v, p))))).flat();
     if (claims.length)
       return `The speaker never said this:\n${claims.map((c) => `- "${c.quote}"`).join("\n")}\nTake it out of every version, put nothing in its place, and keep every other sentence as it is.`;
+    const guessed = req.part === "own" ? guessedGender(text(v, "english"), said) : [];
+    for (const who of ["she", "he"] as const) {
+      const words = guessed.filter((w) => /^(she|her)/.test(w) === (who === "she"));
+      if (words.length && !(await genderShown(who)))
+        return `"english" says ${words.map((w) => `"${w}"`).join(", ")}, but the note does not say whether that person is a man or a woman. Use the name or "they" instead, and keep every other word as it is.`;
+    }
     return null;
   });
 

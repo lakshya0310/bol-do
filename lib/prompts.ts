@@ -70,6 +70,18 @@ Rules:
 - Leaving something out is fine. Do not list it.
 - Most posts have no unsupported claims. An empty list is a good answer.`;
 
+/** Asked "is this a man?", Prism guesses from a name. Asked what shows it, it does not. */
+export const GENDER_QUESTION = (who: "he" | "she") => ({
+  type: "choice",
+  instructions: `Someone in this note is called "${who}" in English. What in the note tells you their gender?`,
+  criteria: {
+    family: "A family word for them: mother, sister, wife, brother, father, husband, son, uncle, बहन, भाई, भैया, पापा, அம்மா.",
+    grammar: "A singular verb ending or pronoun used about them that fits only one gender, such as रही थी, करती, அவன், அவள்.",
+    name: "Only their name or a title such as sir, manager, teammate or friend.",
+    nothing: "Nothing. The pronoun fits anyone, such as वो, उन्होंने or সে, or the verb is a polite plural such as रहे थे or गए.",
+  },
+});
+
 export const TRACE = `You are given a spoken note and a social post made from it, both with numbered lines. They may be in different languages.
 For each line of the post, in order, list the numbers of the note lines it came from.
 Rules:
@@ -83,6 +95,7 @@ Rules:
 - Write three different hooks, A, B and C, each one sentence under 90 characters.
 - Use only facts in the post. Never add a result, number, tool or claim that is not in it.
 - Each hook opens on a different moment the post states: what happened, what was done about it, what changed. Use fresh wording, not a line copied from the post.
+- In English, a person is "they" or their name, unless the post shows they are a man or a woman.
 - Say it was hard, slow, surprising or a lesson only if the post says so.
 - Do not repeat the first line of the post. The hook is placed above it.
 - Sound like the speaker. No clickbait, no em-dashes, no emoji, no hashtags.

@@ -118,7 +118,7 @@ Hindi's "वो" can mean he, she or they. My app always picked "he".
 
 12 out of 12 test posts about a friend or teammate. Nobody said that.
 
-Fixed today: it's "they", unless you said otherwise. Now 0 out of 12.
+Fixed today: it's "they", unless you said otherwise. Now 0 out of 36.
 
 @SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```

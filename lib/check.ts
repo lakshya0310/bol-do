@@ -134,6 +134,15 @@ const namesIn = (clause: string) => {
 };
 export const removedNames = (change: string) => clausesOf(change).flatMap(namesIn);
 
+const GENDERED = /\b(?:he|him|his|himself|she|her|hers|herself)\b/gi;
+/** "he" or "she" words in the English that nobody said in English. The writer is asked about them, since "वो" says neither. */
+export const guessedGender = (english: string, said: string) => {
+  const words = (s: string) => [...new Set((s.match(GENDERED) ?? []).map((w) => w.toLowerCase()))];
+  const isHer = (w: string) => /^(she|her)/.test(w);
+  const known = words(said);
+  return words(english).filter((w) => !known.some((k) => isHer(k) === isHer(w)));
+};
+
 /** Drops "remove Rahul's name" when Rahul is already gone. Otherwise the model reports it as news in the post. */
 export const stillToDo = (change: string, current: string) =>
   clausesOf(change)
