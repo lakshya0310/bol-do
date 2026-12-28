@@ -33,7 +33,7 @@ Ten Sarvam products do the work, and every AI call goes through Sarvam.
 6. **Pick a hook.** Each of three has a probability from Sarvam Prism. Tapping one puts it on top of every version. Ask for three new ones and the button tells you what that costs.
 7. **See where you said it.** Every line of the post beside your own words, and anything you said that was left out.
 8. **Check before posting.** Prism scores four questions about regret. A second model compares the post with your note and quotes anything you did not say. A plain regex pass removes phone numbers, emails, links, @handles and addresses. Nothing is blocked.
-9. **Hear it** in your cloned voice, then copy it or post it: LinkedIn and X open with the text already filled in. A long post can go to X as a numbered thread, split only at sentence ends.
+9. **Hear it** in your cloned voice, which you can record again or delete at any time, then copy it or post it: LinkedIn and X open with the text already filled in. A long post can go to X as a numbered thread, split only at sentence ends.
 10. **Come back to it.** Your last ten posts stay in your browser, with their read-backs. Remove one and its audio goes too.
 
 | Open | Record |
@@ -52,7 +52,7 @@ Ten Sarvam products do the work, and every AI call goes through Sarvam.
 | Voice Agents | `GET /api/app-runtime/…/url` on `apps.sarvam.ai`, then a WebSocket | your agent | Interviews you when you do not know what to say. The server asks for a one-time call link, so the key stays off the browser | ₹3.50 per minute |
 | Document AI | `POST /doc-ai/v1/job/parse` | | Reads an attached photo or PDF | ₹0.50 per page |
 | Sarvam Translate | `POST /translate` | `sarvam-translate:v1` | Twelve more languages, text only | ₹2 per 1,000 characters |
-| Voice cloning | `POST /voices/create`, `/voices/clone` | | Reads posts back in your voice | ₹2 per 1,000 characters |
+| Voice cloning | `POST /voices/create`, `/voices/clone`, `DELETE /voices/delete/{id}` | | Reads posts back in your voice, and deletes it when you ask | ₹2 per 1,000 characters |
 | Bulbul | `POST /text-to-speech` | `bulbul:v4-flash` | Reads posts back when there is no clone | ₹2 per 1,000 characters |
 
 Outside the app, [Sarvam Cowork](https://indus.sarvam.ai/indus) made the [six-slide project deck](docs/bol-do-deck.pdf) from this README. The app does not call Cowork, so it is not one of the ten above.
@@ -84,7 +84,7 @@ flowchart LR
 
 - **Why the job route.** A Dictate clip stops at 30 seconds and a voice note runs to 90. The app creates one job, then checks it every 5 seconds. Checking is free; creating a second job is not, so it never does that on its own.
 - **Why server-side.** Every Sarvam call is in a Next.js route handler, so the API key never reaches the browser. [lib/sarvam.ts](lib/sarvam.ts) is the only file that talks to Sarvam.
-- **Keeping it honest.** The prompt allows only facts from the note. Code then checks length, script and numbers. A number that is not in your note triggers one rewrite, and a warning if it survives. Early versions added lessons nobody had said, in 9 of 18 test runs. After a second model began checking each version, it was 0 of 17.
+- **Keeping it honest.** The prompt allows only facts from the note. Code then checks length, script and numbers. A number that is not in your note triggers one rewrite, and a warning if it survives. A friend is "they" in English unless you said otherwise: Hindi's "वो" does not say he or she, and the model used to guess "he" in 12 of 12 test runs. Early versions added lessons nobody had said, in 9 of 18 test runs. After a second model began checking each version, it was 0 of 17.
 - **Saving credits.** Read-backs are cached in the browser, so replays are free. Changing the third language rewrites only that version.
 
 ## Run it
@@ -125,7 +125,7 @@ Estimated from Sarvam's listed prices, before GST. The footer keeps a running to
 - It does not post for you, and it does not add facts you did not say.
 - The regret and fact checks are second opinions, not guarantees. Read the post before you publish it.
 - Read-back stops at 2,200 characters per version.
-- Your voice sample is stored on Sarvam as a cloned voice. The app has no button to delete it yet.
+- Your voice sample is stored on Sarvam as a cloned voice until you tap "Delete my voice". That removes it from Sarvam's voice library and makes this browser forget its id. In my test, Sarvam still accepted the old id for at least a minute afterwards.
 - Your last ten posts are kept in this browser only. They do not follow you to another device, and clearing site data removes them.
 - Not done, on purpose: accounts, a database, streaming speech, live dictation, document translation, payments, a mobile app, a Hindi interface, analytics, anything multi-user.
 

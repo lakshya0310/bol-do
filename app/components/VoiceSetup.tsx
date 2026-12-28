@@ -8,8 +8,8 @@ const LINES: Record<string, string> = {
   en: "Today I fixed one small thing, and honestly, it took me the whole day. At first I thought the problem was somewhere else, then I slowly saw that the answer was right in front of me. It works now, and I am happy.",
 };
 
-export function VoiceSetup({ langId, status, onSample, onSkip }: {
-  langId: string; status: "ask" | "making" | "failed"; onSample: (wav: Blob, lang: "hi" | "en") => void; onSkip: () => void;
+export function VoiceSetup({ langId, status, skipLabel = "Skip, use a Sarvam voice", onSample, onSkip }: {
+  langId: string; status: "ask" | "making" | "failed"; skipLabel?: string; onSample: (wav: Blob, lang: "hi" | "en") => void; onSkip: () => void;
 }) {
   const [bad, setBad] = useState(false);
   const lang = langId === "hi" ? "hi" : "en";
@@ -39,7 +39,7 @@ export function VoiceSetup({ langId, status, onSample, onSkip }: {
       )}
       {bad && <p role="alert" className="text-meta text-accent">That sample was too short to use. Read the whole sentence.</p>}
       {status === "failed" && <p role="alert" className="text-meta text-accent">Sarvam could not make a voice from that. Try again, or skip.</p>}
-      <button className="btn" disabled={status === "making"} onClick={onSkip}>Skip, use a Sarvam voice</button>
+      <button className="btn" disabled={status === "making"} onClick={onSkip}>{skipLabel}</button>
     </section>
   );
 }

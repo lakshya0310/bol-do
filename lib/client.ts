@@ -72,4 +72,9 @@ export const store = {
       localStorage.setItem(`boldo:${k}`, v);
     } catch {}
   },
+  drop: (k: string) => {
+    try {
+      localStorage.removeItem(`boldo:${k}`);
+    } catch {}
+  },
 };

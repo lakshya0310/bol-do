@@ -4,6 +4,7 @@ import { badRequest, sarvam, sarvamJson, SarvamError } from "./sarvam";
 
 // Longer audio than this passes the 4.5 MB response limit on Vercel functions.
 export const MAX_SPEAK_CHARS = 2200;
+export const isVoiceId = (v: unknown): v is string => typeof v === "string" && /^svc-[\w-]{8,64}$/.test(v);
 
 /** Speaks text in parts, in order. The clone endpoint takes 1,000 characters, Bulbul 2,500. */
 export async function speak(text: string, langId: string, voiceId: string | null, codec: "mp3" | "wav" = "mp3") {

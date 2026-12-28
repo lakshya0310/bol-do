@@ -59,3 +59,8 @@ export async function dropAudio(keys: string[]) {
     for (const key of keys) audio.delete(key);
   } catch {}
 }
+export async function clearAudio() {
+  try {
+    (await db()).transaction("audio", "readwrite").objectStore("audio").clear();
+  } catch {}
+}

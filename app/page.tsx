@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { cacheAudio, cachedAudio, dropAudio, toFile } from "@/lib/audio";
+import { cacheAudio, cachedAudio, clearAudio, dropAudio, toFile } from "@/lib/audio";
 import { api, ApiError, flag, post, store } from "@/lib/client";
 import { saidSoFar, xLength } from "@/lib/check";
 import { addUsage, fmt, rupees, STOP_TTS_AT, WARN_AT } from "@/lib/cost";
@@ -32,6 +32,7 @@ import { SpeakChips } from "./components/SpeakChips";
 import { SpeakButton } from "./components/SpeakButton";
 import { ThreadCard } from "./components/ThreadCard";
 import { TranscriptCard } from "./components/TranscriptCard";
+import { VoiceControl } from "./components/VoiceControl";
 import { VoiceSetup } from "./components/VoiceSetup";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -43,6 +44,7 @@ export default function Home() {
   const [spokenChoice, setSpokenChoice] = useState("auto");
   const [usage, setUsage] = useState<Usage>({});
   const [voiceId, setVoiceId] = useState<string | null>(null);
+  const [voiceGone, setVoiceGone] = useState(false); // keeps the "deleted" message up on the opening screen
   const [voiceStep, setVoiceStep] = useState<"done" | "ask" | "making" | "failed">("done");
   const [personaOnly, setPersonaOnly] = useState(false); // cloning failed this session
   const [override, setOverride] = useState(false);
@@ -161,6 +163,7 @@ export default function Home() {
     setChanging("");
     setRefreshing(false);
     setThread(false);
+    setVoiceGone(false);
     seenHooks.current = [];
     removeFile();
     dispatch({ type: "reset" });
@@ -561,6 +564,7 @@ export default function Home() {
       form.append("file", toFile(wav, "voice"));
       form.append("language", `${lang}-IN`);
       const r = await (await api("/api/voice", { method: "POST", body: form }, onWait)).json();
+      if (voiceId) void removeVoice(voiceId).catch(() => {}); // replaced, so the old one should not stay on Sarvam
       store.set("voice", r.voiceId);
       setVoiceId(r.voiceId);
       setPersonaOnly(false);
@@ -569,6 +573,24 @@ export default function Home() {
       if (e instanceof ApiError && e.info.status === 402) fail(e);
       setVoiceStep("failed");
     }
+  }
+
+  const removeVoice = (id: string) => api("/api/voice", { ...post({ voiceId: id }), method: "DELETE" });
+
+  async function deleteVoice(): Promise<boolean> {
+    if (!voiceId) return true;
+    stop();
+    try {
+      await removeVoice(voiceId);
+    } catch {
+      return false; // the id is kept, or the voice could never be deleted
+    }
+    store.drop("voice");
+    store.set("voice-skipped", "1"); // someone who just deleted it should not be asked again
+    setVoiceId(null);
+    setVoiceGone(true);
+    await clearAudio();
+    return true;
   }
 
   function stop() {
@@ -744,6 +766,7 @@ export default function Home() {
               </div>
             )}
             {opening && <div className="lg:col-span-2"><Resolution goal={goal} onChange={(perWeek) => saveGoal({ ...goal, perWeek })} /></div>}
+            {opening && (voiceId || voiceGone) && <div className="lg:col-span-2"><VoiceControl mine={Boolean(voiceId)} failing={false} busy={false} onDelete={deleteVoice} /></div>}
             {opening && recent.length > 0 && (
               <div className="min-w-0 lg:col-span-2">
                 <RecentPosts posts={recent} onOpen={openPost} onRemove={removePost} />
@@ -785,6 +808,7 @@ export default function Home() {
             onRetry={() => take.current && void upload(take.current, s.sample)}
             onConfirm={() => {
               if (spokenLang && !s.sample) { setSpokenChoice(spokenLang.id); store.set("spoken", spokenLang.id); }
+              if (voiceStep === "ask") setVoiceStep("done");
               void writeAll(s.platform);
             }}
           />
@@ -820,6 +844,20 @@ export default function Home() {
                 `Writing it in ${targetLabel(s.targetId)}…`,
               )}
             </div>
+
+            {s.stage !== "writing" && paneOf("voice") && !cheap && (voiceStep === "done" ? (
+              <VoiceControl
+                mine={Boolean(voiceId)} failing={personaOnly} busy={broke || loadingPane !== null}
+                onRecord={() => { stop(); setVoiceStep("ask"); }} onDelete={deleteVoice}
+              />
+            ) : (
+              <div className="flex justify-center">
+                <VoiceSetup
+                  langId={spokenLang?.id ?? spokenChoice} status={voiceStep} skipLabel={voiceId ? "Keep the voice I have" : undefined}
+                  onSample={(wav, lang) => void makeVoice(wav, lang)} onSkip={() => setVoiceStep("done")}
+                />
+              </div>
+            ))}
 
             {s.stage !== "writing" && paneOf("voice") && (
               <SayChange

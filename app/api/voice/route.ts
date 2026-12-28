@@ -1,5 +1,6 @@
 import { ENGLISH, LANGS } from "@/lib/languages";
-import { badRequest, handle, sarvam } from "@/lib/sarvam";
+import { badRequest, handle, sarvam, SarvamError } from "@/lib/sarvam";
+import { isVoiceId } from "@/lib/speak";
 
 export const maxDuration = 60;
 
@@ -18,5 +19,19 @@ export async function POST(req: Request) {
     form.append("language", language);
     const res = await sarvam("/voices/create", { method: "POST", body: form, retry: false, timeoutMs: 45_000 });
     return { voiceId: (await res.json()).data.voice_id };
+  });
+}
+
+/** Only the browser that made a voice knows its id, so only that browser can delete it. */
+export async function DELETE(req: Request) {
+  return handle(async () => {
+    const { voiceId } = await req.json();
+    if (!isVoiceId(voiceId)) throw badRequest("Bad voice id.");
+    try {
+      await sarvam(`/voices/delete/${voiceId}`, { method: "DELETE", timeoutMs: 20_000 });
+    } catch (e) {
+      if (!(e instanceof SarvamError) || e.status !== 404) throw e; // already gone is what was asked for
+    }
+    return { deleted: true };
   });
 }

@@ -1,5 +1,5 @@
 import { badRequest, handle } from "@/lib/sarvam";
-import { speak } from "@/lib/speak";
+import { isVoiceId, speak } from "@/lib/speak";
 
 export const maxDuration = 60;
 
@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   return handle(async () => {
     const { text, langId, voiceId } = await req.json();
     if (typeof text !== "string" || typeof langId !== "string") throw badRequest("Missing text.");
-    if (voiceId != null && !/^svc-[\w-]{8,64}$/.test(voiceId)) throw badRequest("Bad voice id.");
+    if (voiceId != null && !isVoiceId(voiceId)) throw badRequest("Bad voice id.");
     const audio = await speak(text, langId, voiceId ?? null);
     return new Response(new Uint8Array(audio), { headers: { "content-type": "audio/mpeg" } });
   });
