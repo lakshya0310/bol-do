@@ -2,11 +2,21 @@
 
 **Talk for 90 seconds about something you did. Get a post you can publish, where every line is something you really said.**
 
-**Live:** [bol-do-one.vercel.app](https://bol-do-one.vercel.app/) · **Demo video (52 s):** [watch](https://bol-do-one.vercel.app/demo.mp4)
+**[Try it live](https://bol-do-one.vercel.app/)** · **[Demo video, 52 s](https://bol-do-one.vercel.app/demo.mp4)** · **[Project deck](docs/bol-do-deck.pdf)**
+
+Sarvam Year-End Hackathon 2026 · Track: Post More Online · Ten Sarvam products · Ten Indian languages, spoken and written
 
 [![Watch the film](docs/screenshots/film.jpg)](https://bol-do-one.vercel.app/demo.mp4)
 
-**Try it in one minute, no microphone needed:** open the link, tap a sample note (हिन्दी, தமிழ் or English), then "Looks right, write it". The sample is a real audio file and takes the same path as your own voice.
+## Try it in one minute
+
+No login and no microphone needed.
+
+1. Open [bol-do-one.vercel.app](https://bol-do-one.vercel.app/) on a phone or laptop.
+2. Tap a sample note: हिन्दी, தமிழ் or English. It is an audio file and takes the same path as your own voice.
+3. Tap **Looks right, write it**. Three versions of the post appear.
+4. Tap **Show where I said it**. Each line now sits beside the words it came from. This is the heart of Bol Do.
+5. Tap **Say a change** and say "make it shorter", if you have a microphone.
 
 ## Why it exists
 
@@ -33,12 +43,12 @@ Ten Sarvam products do the work, and every AI call goes through Sarvam.
 6. **Pick a hook.** Each of three has a probability from Sarvam Prism. Tapping one puts it on top of every version. Ask for three new ones and the button tells you what that costs.
 7. **See where you said it.** Every line of the post beside your own words, and anything you said that was left out.
 8. **Check before posting.** Prism scores four questions about regret. A second model compares the post with your note and quotes anything you did not say. A plain regex pass removes phone numbers, emails, links, @handles and addresses. Nothing is blocked.
-9. **Hear it** in your cloned voice, which you can record again or delete at any time, then copy it or post it: LinkedIn and X open with the text already filled in. A long post can go to X as a numbered thread, split only at sentence ends.
+9. **Hear it** in your cloned voice, which you can record again or delete at any time, then copy it or post it: X opens with the text already filled in, and so does LinkedIn on a computer; on a phone, LinkedIn goes through the share menu. A long post can go to X as a numbered thread, split only at sentence ends.
 10. **Come back to it.** Your last ten posts stay in your browser, with their read-backs. Remove one and its audio goes too.
 
-| Open | Record |
-|---|---|
-| ![Open](docs/screenshots/1-open.png) | ![Record](docs/screenshots/2-record.png) |
+On a phone: open it, confirm what it heard, and see where you said each line.
+
+![Three phone screens: the opening screen, the transcript to confirm, and each line of the post beside the sentence it came from](docs/screenshots/4-phone.png)
 
 ## Sarvam APIs used
 
@@ -84,8 +94,17 @@ flowchart LR
 
 - **Why the job route.** A Dictate clip stops at 30 seconds and a voice note runs to 90. The app creates one job, then checks it every 5 seconds. Checking is free; creating a second job is not, so it never does that on its own.
 - **Why server-side.** Every Sarvam call is in a Next.js route handler, so the API key never reaches the browser. [lib/sarvam.ts](lib/sarvam.ts) is the only file that talks to Sarvam.
-- **Keeping it honest.** The prompt allows only facts from the note. Code then checks length, script and numbers. A number that is not in your note triggers one rewrite, and a warning if it survives. A friend is "they" in English unless you said otherwise: Hindi's "वो" does not say he or she, and the model guessed "he" in 12 of 12 test runs. Now Prism looks for what shows it, such as "बहन" or "रही थी", and a guess is sent back: 0 of 36. Early versions added lessons nobody had said, in 9 of 18 test runs. After a second model began checking each version, it was 0 of 17.
+- **Keeping it honest.** The prompt allows only facts from the note, then code and other models check the result. A number that is not in your note triggers one rewrite, and a warning if it survives. A friend is "they" in English unless the note shows otherwise, as "बहन" or "रही थी" does.
 - **Saving credits.** Read-backs are cached in the browser, so replays are free. Changing the third language rewrites only that version.
+
+## What testing changed
+
+| Problem found | Before | Fix | After |
+|---|---|---|---|
+| The writer added lessons nobody had said | 9 of 18 runs | A second model checks every version against the note | 0 of 17 runs |
+| Hindi's "वो" does not say he or she, but English said "he" for a friend or teammate | 12 of 12 posts | Prism looks for what in the note shows it, and a guess is sent back | 0 of 36 posts |
+
+These are small tests on short notes, run by hand during the build. Most used typed notes or synthetic speech, not real recordings.
 
 ## Run it
 
@@ -103,10 +122,25 @@ Open http://localhost:3000 and allow the microphone.
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests, no API calls |
+| `npm test` | 32 unit tests, no API calls |
+| `npm run typecheck` | TypeScript check |
+| `npm run build` | Production build |
 | `npm run languages:smoke` | All ten languages, about ₹4 of credits. Add `-- ta or` to run some |
 
 To see error states without waiting for one, add `?fail=402`, `?fail=429`, `?fail=failed`, `?fail=degraded` or `?slow=1` to the URL. `?cheap=1` uses the Bulbul voice instead of the clone.
+
+### Find your way around
+
+| Folder | What is in it |
+|---|---|
+| [app/page.tsx](app/page.tsx), [app/components/](app/components/) | The single screen and its parts |
+| [app/api/](app/api/) | One server route per step |
+| [lib/](lib/) | Prompts, checks, languages, costs and the Sarvam client |
+| [tests/](tests/) | Unit tests |
+| [docs/languages/](docs/languages/) | A sample post and audio for each language |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | The build log, including where the live API differed from what I expected |
+
+Built with Next.js 15, React 19, TypeScript and Tailwind 4, hosted on Vercel. There are no other runtime dependencies.
 
 ## What it costs
 

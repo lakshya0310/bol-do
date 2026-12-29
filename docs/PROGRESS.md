@@ -23,7 +23,7 @@ A box is ticked only when its "done when" was seen working.
 
 ## Day 4, 29 Dec: it ships
 
-- [ ] **Block A**: fixes from take 1, final takes, final README, submit by 13:00
+- [x] **Block A**: final README, clean clone installs, tests and builds, project form submitted (29 Dec). The launch film is the demo video
 - [ ] **Block B**: translate for twelve more languages is done early. Hook refresh, the X thread splitter and the last ten posts are done on 27 Dec, feedback form sent. Left: share card
 
 ## Added on 26 Dec, beyond the brief
