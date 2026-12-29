@@ -157,47 +157,62 @@ https://bol-do-one.vercel.app/
 
 **Day 4 — it ships**
 
-1. (09:30)
+1. (now, before submitting, with `docs/screenshots/3-draft.png`)
 ```
-Submitted. [LIVE LINK]
+What does one post cost on Bol Do? About ₹2, by Sarvam's listed prices.
 
-Bol Do: 90 seconds of talking → a post in your voice, an English version, a version in any of ten Indian languages, three ranked hooks, a regret check, and a read-back in your cloned voice.
+₹0.75 to hear 90 seconds of talking
+₹1.30 to read the post back aloud
+₹0.05 for all the writing and checking
 
-Nine Sarvam products, one screen.
-[TAG] #BolDo
-```
-2. (12:30)
-```
-What I would build next, in order:
+Talking costs more than thinking.
 
-1. learn the voice from three past posts instead of one recording
-2. a thread splitter that keeps the argument, not just the sentences
-3. a "what did I actually learn" line the model refuses to write for you
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
+```
+2. (right after submitting, with the phone film `video/film-phone/bol-do-phone.mp4`)
+```
+Submitted! 🎉
 
-[TAG] #BolDo
-```
-3. (16:00)
-```
-The thing I would tell anyone starting this: read the limits page before the quickstart.
+Bol Do: talk for 90 seconds, get a post in your language and in English. Every line sits next to the words you said.
 
-30 seconds per clip, 2,500 characters per TTS call, 20 requests a minute on jobs, 402 means credits not rate limit. All of it changes the architecture, and none of it is in the hello world.
-[TAG] #BolDo
-```
-4. (20:00)
-```
-Bol Do does not post for you and does not write anything you did not say. It cleans up what you said, in the language you said it, and lets you hear it before it goes out.
+No mic needed, tap a sample note:
+https://bol-do-one.vercel.app/
 
-That is the whole product. [LIVE LINK]
-[TAG] #BolDo
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
-5. (23:00)
+3. (16:00, with a screen recording of "Say a change")
 ```
-Four days, one person, 1,000 credits, ₹[SPENT] used.
+Editing a post on your phone is annoying. So in Bol Do you just say it.
 
-Repo: [REPO LINK]
-Demo: [VIDEO LINK]
-Try it: [LIVE LINK]
+"Make it shorter and leave out the name."
 
-Feedback welcome, especially from anyone who writes in Tamil or Bengali and can tell me if the post sounds like a person.
-[TAG] #BolDo
+Say it in Hindi, Tamil or English. Every version gets rewritten. Don't like it? Undo.
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
+```
+4. (20:00, with `video/posts/1-not-in-your-note.png`)
+```
+What Bol Do is built not to do:
+
+❌ post for you
+❌ add a lesson you never said
+❌ hide which line came from where
+
+You talk. It tidies. You decide.
+
+https://bol-do-one.vercel.app/
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
+```
+5. (22:30, with `docs/screenshots/film.jpg`)
+```
+4 days. 10 Sarvam products. 1 screen.
+
+Bol Do started because writing about my own work feels like bragging. Talking about it doesn't.
+
+What did you do this year that you never posted about?
+
+Code: https://github.com/lakshya0310/bol-do
+
+@SarvamAI @SarvamForDevs #SarvamYearEndHackathon
 ```
